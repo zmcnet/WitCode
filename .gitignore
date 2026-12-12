@@ -9,4 +9,5 @@ tmp/
 *.pem
 .DS_Store
 Thumbs.db
+.claude/
 
