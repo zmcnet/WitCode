@@ -609,12 +609,12 @@ WitCode **不是传统意义上的烂尾屎山**：它有清晰的规格、决�
 
 ### J.3 当前未能完成的工作
 
-- `git init -b main` 尚未执行：主会话 PowerShell 工具仍报“系统找不到指定的路径”，Terminal MCP hook 仍报 `pwsh.exe ENOENT`；本轮尚未用 Node 启动器执行 git 初始化。
+- git 基线已完成：项目根已用 PortableGit 执行 `git init -b main`，首次提交 `f9074fc chore: apply hardening fixes from deep audit`；本轮 STATUS/登记表同步包含在后续 commit。
 - Rust / Tauri 全量验证无法执行：`cargo`、`git`、`just`、`bash` 仍不在可用 PATH；本轮只完成前端/P19 contract 验证。
 - 打包态验证未执行：Tauri resources 与 CI build job 只做了静态配置，未实跑 `npm run tauri build`。
 
 ### J.4 下一步最小闭环
 
-1. 用 Node 启动器或其他可用执行方式建立 git 基线：`git init -b main` + 首次提交本轮修复。
+1. Rust/Tauri 工具链就绪后跑 `just check`、`P19/accept.ps1`、`npm run tauri build`。
 2. 恢复 Rust/Tauri 工具链后跑 `just check`、`P19/accept.ps1`、`npm run tauri build`。
 3. 若打包态分享页通过，关闭 TD-DELIVERY-004；若 CI runner 实跑通过，关闭 TD-DELIVERY-002；若 Rust 全量通过，更新 STATUS 与登记表。

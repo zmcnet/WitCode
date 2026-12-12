@@ -218,9 +218,8 @@
   - 静态修复已完成：`ui/src/settings/settings.css` 补 760px 断点；`AGENTS.md`/`README.md`/`ui/README.md` 文档漂移清理；`justfile` 的 `accept` 指向 P19；`src-tauri/tauri.conf.json` 配置 Web dist resources；GitHub/Gitea CI 增加 build job 与 artifacts；根/UI package 元数据增加 Node engines；`crates/core` 清理 P1 placeholder 过期注释。
   - 前端验证已实测通过（经 Node/preview 启动器绕开主会话 shell/hook 故障）：P19 contract `EXIT=0`；Vitest 35 文件/327 测试通过；typecheck、lint、build 均 `EXIT=0`。本机为 pwsh7，故障点是执行工具/hook 解析不到 `pwsh.exe`，不是 PowerShell 5.1 脚本语法问题。
   - Rust/Tauri 全量验证仍未执行：主会话 PowerShell 工具仍报“系统找不到指定的路径”，Terminal hook 仍报 `pwsh.exe ENOENT`；`cargo`、`git`、`just`、`bash` 未在本轮执行链中确认可用。
-  - git 基线未建立：项目根仍无 `.git`，待用可用执行方式 `git init -b main` 并提交修复。
+  - git 基线已建立：项目根已执行 `git init -b main`，首次提交 `f9074fc chore: apply hardening fixes from deep audit`；本轮文档同步提交在后续 commit 中完成。
 - 下一步：
-  1. 用 Node 启动器或其他可用执行方式建立 git 基线并提交本轮修复。
-  2. 恢复 Rust/Tauri 工具链后跑 `just check`、`P19/accept.ps1`、`npm run tauri build`。
-  3. 根据实际验证结果更新 TECH-DEBT-REGISTER 与 STATUS。
-- 最后更新：2026-12-12（前端修复已验证；Rust/Tauri 与 git 基线待继续）
+  1. 恢复 Rust/Tauri 工具链后跑 `just check`、`P19/accept.ps1`、`npm run tauri build`。
+  2. 根据实际验证结果更新 TECH-DEBT-REGISTER 与 STATUS，并关闭已解决债务项。
+- 最后更新：2026-12-12（前端修复已验证，git 基线已建立；Rust/Tauri 待继续）
