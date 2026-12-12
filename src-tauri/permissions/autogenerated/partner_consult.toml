@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-partner-consult"
+description = "Enables the partner_consult command without any pre-configured scope."
+commands.allow = ["partner_consult"]
+
+[[permission]]
+identifier = "deny-partner-consult"
+description = "Denies the partner_consult command without any pre-configured scope."
+commands.deny = ["partner_consult"]

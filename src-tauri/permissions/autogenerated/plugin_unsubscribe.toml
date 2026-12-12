@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plugin-unsubscribe"
+description = "Enables the plugin_unsubscribe command without any pre-configured scope."
+commands.allow = ["plugin_unsubscribe"]
+
+[[permission]]
+identifier = "deny-plugin-unsubscribe"
+description = "Denies the plugin_unsubscribe command without any pre-configured scope."
+commands.deny = ["plugin_unsubscribe"]

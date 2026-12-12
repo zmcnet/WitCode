@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-runtime-send-text"
+description = "Enables the runtime_send_text command without any pre-configured scope."
+commands.allow = ["runtime_send_text"]
+
+[[permission]]
+identifier = "deny-runtime-send-text"
+description = "Denies the runtime_send_text command without any pre-configured scope."
+commands.deny = ["runtime_send_text"]

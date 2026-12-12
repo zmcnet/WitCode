@@ -1,0 +1,17 @@
+[package]
+name = "witcode-llm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "WitCode model adapters, streaming, retry and usage accounting (P6)."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+reqwest.workspace = true
+
+[dev-dependencies]
+pretty_assertions = "1.4.1"
+tiny_http.workspace = true

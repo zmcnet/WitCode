@@ -1,0 +1,20 @@
+{
+  "name": "web-endpoint",
+  "version": "0.1.0",
+  "description": "Declares the read-only Web sharing endpoint contribution. The WitCode host core serves the endpoint; this manifest has no executable entry point.",
+  "extension": {
+    "engines": { "witcode": "^0.1.0" },
+    "activationEvents": ["onStartup"],
+    "grants": ["sessions.read"],
+    "contributes": {
+      "web_endpoint": {
+        "id": "web-endpoint.share",
+        "slot": "main.web.readonly",
+        "endpoint": "/share",
+        "cardinality": "one",
+        "scope": "session",
+        "readOnly": true
+      }
+    }
+  }
+}

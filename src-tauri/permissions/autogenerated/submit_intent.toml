@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-submit-intent"
+description = "Enables the submit_intent command without any pre-configured scope."
+commands.allow = ["submit_intent"]
+
+[[permission]]
+identifier = "deny-submit-intent"
+description = "Denies the submit_intent command without any pre-configured scope."
+commands.deny = ["submit_intent"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plugin-index-list"
+description = "Enables the plugin_index_list command without any pre-configured scope."
+commands.allow = ["plugin_index_list"]
+
+[[permission]]
+identifier = "deny-plugin-index-list"
+description = "Denies the plugin_index_list command without any pre-configured scope."
+commands.deny = ["plugin_index_list"]

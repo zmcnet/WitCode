@@ -1,0 +1,170 @@
+/* =========================================================================
+   Shared motion utilities for the P19 design primitives.
+
+   Conventions:
+   - enter/exit durations stay between 120ms and 200ms;
+   - ease-out for enters, the standard ease for exits;
+   - motion is opt-in: importing this file never animates an existing node.
+   ========================================================================= */
+
+/* Panel enter / exit ----------------------------------------------------- */
+
+@keyframes wc-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--wc-motion-lift, 6px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wc-panel-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(var(--wc-motion-lift, 6px));
+  }
+}
+
+.wc-panel-in {
+  animation: wc-panel-in var(--wc-motion-base, 160ms)
+    var(--wc-motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.wc-panel-out {
+  animation: wc-panel-out var(--wc-motion-fast, 120ms)
+    var(--wc-motion-ease, cubic-bezier(0.4, 0, 0.2, 1)) both;
+}
+
+/* Soft content entrance -------------------------------------------------- */
+
+@keyframes wc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--wc-motion-lift, 6px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wc-fade-up {
+  animation: wc-fade-up var(--wc-motion-base, 160ms)
+    var(--wc-motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Streaming text / appended rows ----------------------------------------- */
+
+@keyframes wc-stream-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.wc-stream-in {
+  animation: wc-stream-in var(--wc-motion-slow, 200ms)
+    var(--wc-motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  will-change: opacity;
+}
+
+/* Indeterminate progress sweep ------------------------------------------- */
+
+@keyframes wc-progress-indeterminate {
+  0% {
+    transform: translateX(-120%);
+  }
+
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+/* Apply to the track; the sweep is drawn on ::after so the track keeps its
+   own size and background. `currentColor` lets callers tint the sweep. */
+.wc-progress-indeterminate {
+  position: relative;
+  overflow: hidden;
+}
+
+.wc-progress-indeterminate::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 38%;
+  border-radius: inherit;
+  background: currentColor;
+  animation: wc-progress-indeterminate var(--wc-motion-loop, 1.2s)
+    var(--wc-motion-ease, cubic-bezier(0.4, 0, 0.2, 1)) infinite;
+}
+
+/* Press feedback --------------------------------------------------------- */
+
+.wc-press {
+  transition: transform var(--wc-motion-fast, 120ms)
+    var(--wc-motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.wc-press:active:not(:disabled),
+.wc-press[data-pressed='true'] {
+  transform: scale(0.97);
+}
+
+/* Collapse / expand via grid rows ---------------------------------------- */
+
+.wc-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--wc-motion-base, 160ms)
+    var(--wc-motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.wc-collapse[data-open='false'] {
+  grid-template-rows: 0fr;
+}
+
+.wc-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Reduced motion: keep animationend events (some callers unmount on them)
+   but make the visual duration imperceptible. */
+@media (prefers-reduced-motion: reduce) {
+  .wc-panel-in,
+  .wc-panel-out,
+  .wc-fade-up,
+  .wc-stream-in {
+    animation-duration: 1ms;
+  }
+
+  .wc-progress-indeterminate::after {
+    width: 100%;
+    transform: none;
+    animation: none;
+  }
+
+  .wc-press,
+  .wc-press:active:not(:disabled),
+  .wc-press[data-pressed='true'] {
+    transform: none;
+    transition: none;
+  }
+
+  .wc-collapse {
+    transition: none;
+  }
+}

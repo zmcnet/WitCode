@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-partner-list"
+description = "Enables the partner_list command without any pre-configured scope."
+commands.allow = ["partner_list"]
+
+[[permission]]
+identifier = "deny-partner-list"
+description = "Denies the partner_list command without any pre-configured scope."
+commands.deny = ["partner_list"]

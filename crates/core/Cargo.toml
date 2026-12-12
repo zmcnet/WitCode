@@ -1,0 +1,34 @@
+[package]
+name = "witcode-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "WitCode core: events, sessions, projections, approval, sandbox policy, budget, context, plugins, memory, partner and web share."
+
+[dependencies]
+witcode-plugin-api = { path = "../plugin-api" }
+argon2.workspace = true
+base64.workspace = true
+chacha20poly1305.workspace = true
+getrandom.workspace = true
+zeroize.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rusqlite.workspace = true
+fs2.workspace = true
+json-patch.workspace = true
+regex.workspace = true
+sha2.workspace = true
+similar.workspace = true
+reqwest.workspace = true
+tiny_http.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+pretty_assertions = "1.4.1"
+witcode-llm = { path = "../llm" }
+witcode-sandbox = { path = "../sandbox" }

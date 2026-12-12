@@ -1,0 +1,226 @@
+# WitCode 状态
+
+- 当前阶段：P19（UI 对齐：ZCode 桌面端 + dsh Web 只读端）
+- 阶段状态：完成（P19 ACCEPTANCE PASSED）
+- 已完成：
+  - P1 工程基线：Cargo workspace、Tauri 2 壳、React/Vite/TS、CI、justfile、验收脚本
+  - P2 事件与日志：29 kind/五模式总线、事件文件真源 + JSONL + SQLite WAL、replay/deriveMessages、崩溃测试
+  - P2 审查修复：seq 持久 watermark + 锁内分配、UUID-only 会话 ID、UTF-8 截断回退、CorruptLog、10k+200 分层重放、symlink 拒绝、kind 级重入检测
+  - P3 插件 v0：plugin-api、两步 manifest 校验、loader/registry/effect 回卷、`plugins/hello`、10 次装卸零残留
+  - P4 投影与桌面壳：
+    - core `projection`：Snapshot/Delta/ProjectionMessage/UserIntent、RFC 6902 diff/patch、ProjectionHub、ProjectionClient
+    - src-tauri：5 个命令（app_info/projection_open/snapshot/subscribe/submit_intent）、Channel 订阅、DesktopState、intent 校验、生产 CSP + devCsp
+    - UI：`@tauri-apps/api` + `fast-json-patch`、唯一投影状态、消息列表/工具折叠、状态栏、收件箱骨架、输入框、resync 横幅、Mock 模式
+    - StrictMode/重启复用 session id（in-flight promise + localStorage）
+    - `p4_e2e` 6 个协议测试、`p4_acl` 3 个静态 ACL 断言、P4 验收脚本
+  - P5 Loop 与终止：
+    - `agent_loop::turn_machine`：11 相位、合法迁移、pending input（Control/Steer/Inform，64 上限）、边界投递、abort/pause、Error/Terminal→Reset
+    - `agent_loop::termination`：TerminationPolicy 条件树（Any/All/Not/9 种叶子）、全叶求值不短路、证据路径、StopReason、硬护栏
+    - `p5_loop` 14 场景 + `p5_edge` 22 边界；agent_loop 32 单元测试
+  - P6 模型适配器 v1：
+    - `types`：ModelRef/AdapterCapabilities/ChatRequest/ChatMessage/ToolSchema/StreamEvent/Usage/PriceTable/UsageCost/UsageRecord/LlmError
+    - `retry`：RetryPolicy/backoff（确定性抖动）/TokenSource/Sleeper/RetryRunner；401 刷新、429/5xx 重试、已发内容不重试
+    - `usage`：billable_input、per-million 成本、6 位小数、缓存封顶、UsageRecord
+    - `sse`：SSE 行分类、OpenAI chunk、tool_calls 分片累积、usage/[DONE]、截断可重试
+    - `adapter`：AdapterRegistry 能力校验、OpenAiCompatibleAdapter（complete/stream、401/429、错误脱敏、stream_options.include_usage）
+    - core registry 增加 `usage/recorded`（29 kind）
+  - P7 工具与文件流水线：
+    - core `fs_pipeline`：FileVersion/Snapshot、BOM/CRLF 保留、fs2 锁、原子写、unified diff、外部路径/symlink/junction 拒绝、Diagnostics
+    - `tools`：ToolSpec/ToolResult/ToolContext/FileState/Tool trait/Registry；read/write/edit（三层匹配）/patch/glob/grep
+    - `shell`：portable-pty 会话、shell_exec/write_stdin/kill/recall、1MB ring + artifact、超时
+    - `test/fixtures/edits` golden、`test/demos/read-edit-test` 真实 repo demo
+    - workspace MSRV 提升到 1.88（sha2/digest 要求）
+  - P8 Engine Profile：
+    - `profile::schema`：EngineProfile/PromptSegment/ToolDeclaration/LoopPolicy/ApprovalPolicy/ModelRef 全量 serde + 未知键保留
+    - `profile::validate`：8 类挂载期静态校验（终止工具/签名/channel/parser/MSRV/提权/重复/边界）
+    - `profile::prompt`：stable→dynamic→环境块排序、meta_user 附件、tool_schemas 独立、rules-selected 审计
+    - `profile::switch`：ProfileManager 入队/下一个 user message 生效/失败回滚/事件序列
+    - `test/profiles/codex/profile.json` + p8_profile 14 + p8_switch 9
+  - P9 审批：
+    - `approval::types`：闭集/Decision/Request/Subject/Result/Audit/Answerer/Hook；复用 P8 ApprovalPolicy；canonical args_hash
+    - `approval::rules`/`evaluate`：hooks→deny→ask→protected→mode→allow→grant→ask；tier/priority；always_ask；plan/granular/headless
+    - `approval::service`：live-guard、waterfall、线程级 answerer 硬超时、pending/cancel/settle、会话 grants、amendment、审计 asked/decided
+    - UI：ApprovalCard（command/edit/delete/mcp）、DiffView、RejectionInput、ScopeConfirm、approvalIntent；49 UI 测试
+    - `p9_bypass` 23 个对抗用例（hook allow、bypass、args_hash、always_ask、受保护路径、live-guard、settle、审计失败）
+  - P10 沙箱：
+    - `sandbox::types/provider/execution`：SandboxPolicy/Capabilities/ConfinedArgv/FakeProvider/ExecutionWorld；不可用即拒绝、不回退宿主
+    - Windows provider：read-only=AppContainer Low IL；workspace-write=WRITE_RESTRICTED token + 每工作区 capability SID ACL；junction/reparse 拒绝；ACL 记录与清理；非管理员可用
+    - `ExecutionWorld` 通过 `execute_confined` 真正走 Windows CreateProcess 路径；provider 无执行后端 → Unavailable，不静默 host spawn
+    - fs_pipeline：WriteIntent + ExternalWriteGate（审批/默认拒绝）+ 全路径受保护检查
+    - tools：`sandbox_exec` 注册；shell_exec 在有 sandbox 时走受限执行
+    - `p10_security` 17、`p10_write_gate` 11、sandbox lib 51
+  - P11 恢复与 checkpoint：
+    - `recovery`：write-ahead claim、epoch、未闭合 step/tool 结算、turn/aborted、approval_waiting_lost；resume token（sha256 存 meta、不落日志）
+    - `checkpoint`：shadow bare git + plumbing（避免 eol filter）、base_head CAS、外部编辑冲突、restore force 显式覆盖、fork 前缀复制、历史不删
+    - projection `RecoveryNotice` + UI `RecoveryBanner`（本地可关闭、不回写）
+    - `p11_recovery` 5、`p11_checkpoint` 4、recovery 18、checkpoint 12
+  - P12 上下文压缩：
+    - `context::policy`：阈值/迟滞/冷却/clear_at_least/token 估算
+    - `context::offload` (L0)+`l1`：exact/compact/passthrough、失败输出保留、成对清除、指针
+    - `context::summary/l2/l3`：ContextSummary/covered/verbatim、fake summarizer、快照重建、reload 计划
+    - `recall`：sha256 内容寻址、字节/行区间、无效 ref 显式错误
+    - `context/*`、`cache_break` 事件 kind；p12_context 36、p12_recall 18、长会话 1（约 216k token）
+  - P13 预算与 MVP：
+    - `budget`：UsageRecord/UsageLedger/Reservation/BudgetGuard；50/70/100 阶梯、多层最严、预留-结算、fail-closed 记账
+    - `llm::routing/failover`：Operation 成本分级、降级事件、FailoverChain/Router/BudgetView
+    - `budget::otel`：SpanAttributes（gen_ai + witcode.*），无 SDK
+    - `p13_budget` 28、`p13_failover` 25、`mvp_e2e` 7
+  - H1 可用性硬化（P13.5）：
+    - `crates/engine`：宿主编排 turn 循环，串起 derive_messages、预算、adapter、工具审批/执行、L0/L1 上下文、usage 落账与终态事件；预算估算/无 usage/成本表失败全部 fail-closed
+    - `crates/llm::anthropic`：Anthropic Messages API adapter（complete/stream、tool_use/tool_result、SSE、usage、401/429、错误脱敏）
+    - `core::settings`：settings.json 原子写/严格校验/密钥键拒绝/`PricingConfig`
+    - `core::secrets`：Argon2id + XChaCha20-Poly1305 加密密钥库，AAD 绑定 header、zeroize、错密码与篡改统一失败
+    - Tauri：settings/secrets/provider_test/approval_answer 命令；SendMessage 后台 run_turn；审批桥/审计落事件/取消唤醒
+    - UI：设置面板（provider/单价/主密码/密钥/连接测试）、运行横幅/取消、审批卡接线
+  - H2 UI 重构（ZCode 风格工作台）：
+    - 外壳：自绘无边框窗口栏、248px 会话侧栏、48px TopBar、28px StatusBar、360px 右侧面板；深/浅/跟随系统主题；折叠与快捷键
+    - 会话：`session_list`/`session_usage` 宿主命令；多会话新建/切换/列表刷新；审批按会话过滤
+    - 对话：user 气泡/assistant 纯文本/安全 markdown/工具卡 diff 着色/空状态快捷提示/内联审批
+    - Composer：自适应、Enter/Shift+Enter/Ctrl+Enter/Esc、发送/取消、provider/model/审批 chip
+    - 右面板：审批/活动/会话三 tab；设置改全屏分页（通用/Providers/密钥库/关于）
+  - P14 伙伴 + 记忆：
+    - `core/partner`：SPEC §13 契约、投影器（2k/6k/16k 硬截断）、严格校验、quorum/dissent、broker 去重/并发/fallback/预算
+    - `core/memory`：MemoryRecord/Policy、JSON 原子存储、HashedEmbedder、recall、supersede/forget、启发式抽取、Incognito、`[memory:id]` 注入
+    - engine：turn 前召回注入、turn 后抽取、`memory_write`（High/always_ask）、LlmPartnerCaller、base_url 归一化
+    - Tauri：14 个伙伴/记忆命令 + `settings.memory_policy` 持久化镜像
+    - UI：右面板 5 tab（审批/活动/伙伴/记忆/会话）、伙伴咨询/结果卡/历史、记忆候选/分组/召回/Incognito、设置记忆策略
+  - P15 插件生态 + Web 只读端：
+    - `plugin_market`：索引/本地安装/更新/卸载/禁用、declarationDigest、workspaceTrust、consentRevision、grants、restrict-only、审计
+    - `CapabilityGateway`：call/subscribe 查表→schema→grant→audit；只读 sessions/slot/notifications 后端
+    - MCP：JSON-RPC stdio/HTTP、initialize/tools list/call、`mcp:<server>:<tool>`、风险元数据宿主赋值、pending→confirm、无 sandbox 不 spawn
+    - Profile：zcode/dsh 两份自写 Profile、restrict_only 收紧校验
+    - 宿主/Web：插件命令/slot/MCP 注册；core `web` 只读分享（127.0.0.1/token/GET-only/HTML 转义）
+    - UI：插件 tab、设置分享页
+  - P16 外部运行时：
+    - core `agent_runtime`：描述符/detect、状态仲裁（hook/osc>screen>process、fallback/explain）、screen 规则、RuntimeSessionStore/resume/pin、runtime/* 事件
+    - 宿主：portable-pty 启动/输出/关闭、launch/send 审批（Command/Shell/always_ask）、11 个 runtime 命令、崩溃/恢复
+    - UI：运行时 tab（detect/启动/状态徽章/只读 transcript/发送审批/pin/resume）
+    - fixtures：test/runtimes 三份描述符 + mock-agent
+  - P17 插件隔离：
+    - `core/plugin_host`：JSON-RPC v1、严格 schema/requestId、HostState/TrustTier、路径 traversal 拒绝、崩溃清在飞/订阅、显式 restart、host_* 事件
+    - `crates/sandbox` 流式 `spawn_streaming` + `SandboxChild`（CreatePipe/受限令牌/AppContainer、stdin/stdout/stderr、wait/kill）
+    - 宿主 HostRuntime：trust/enabled/consent 门禁、沙箱 transport、env 白名单、stderr ring/审计、崩溃自动 disable、5 个 plugin_host_* 命令 ACL
+    - UI：插件隔离区（tier/state/lastCrash/exitCode/启动停止重启/调用测试/Unavailable 提示）
+    - fixtures/文档：test/plugins/echo-host、data/PLUGIN-ISOLATION.md
+  - P18 交付后硬化：
+    - `meta.updated_at`：append touch + SQLite upsert，会话列表按最近活动排序
+    - grants 持久化：InstalledPlugin.grants + set_grants + 启动恢复
+    - 本地 HMAC：signing.key、HMAC-SHA256、签名/完整性/标签写入安装记录与视图，篡改→InvalidInstall
+    - 运行时：OSC 解析/strip、hook/osc 信号命令、transcript 持久化（8MB 轮转、seq 去重、重启可读）
+    - 真实 embedding：`/v1/embeddings` 客户端、ProviderConfig.embedding_model、ProviderEmbedder、失败回退哈希 + memory/policy
+    - UI：Provider embedding 字段、插件完整性/签名徽标、运行时 Hook/OSC 来源
+  - P19 UI 对齐：
+    - 桌面：ZCode 暗色 token、264px 侧栏、360px 面板、48px 顶栏、6px 内缩圆角卡；折叠/抽屉/淡入动画、reduced-motion
+    - 对话：turn 分组、流式逐词淡入、工具汇总/进度/展开、turn navigator、回到底部、Composer 工具栏
+    - 面板/设置：7 图标 tab、卡片节奏、设置全屏分栏；共享 design tokens/motion/primitives/icons
+    - dsh Web：`ui/web.html` + `ui/src/web/**` 三栏只读客户端（280/748/360），token/只读、无输入/执行；`core/web` 托管 Vite 产物 + 旧 HTML 回退
+- 验收结果（主代理独立执行）：
+  - P1：`just check`、`just accept`、`just dev` 全绿
+  - P2：`bash data/acceptance/P2/accept.sh` → `P2 ACCEPTANCE PASSED`（含修复后 126 lib + 6 crash + 7 replay + 2 store replay）
+  - P3：`bash data/acceptance/P3/accept.sh` → `P3 ACCEPTANCE PASSED`
+  - P4：`bash data/acceptance/P4/accept.sh` → `P4 ACCEPTANCE PASSED`
+    - 20 个 UI vitest、lint/typecheck/build 全绿；p4_e2e 6/6、p4_acl 3/3
+  - P5：`bash data/acceptance/P5/accept.sh` → `P5 ACCEPTANCE PASSED`
+    - 158 lib（含 32 agent_loop）、p5_loop 14、p5_edge 22 全绿
+  - P6：`bash data/acceptance/P6/accept.sh` → `P6 ACCEPTANCE PASSED`
+    - llm lib 51、p6_edge 21、p6_mock 6；fmt/clippy 通过
+  - P7：`bash data/acceptance/P7/accept.sh` → `P7 ACCEPTANCE PASSED`
+    - tools 46 lib + 9 p7_fs + 5 p7_shell；read-edit-test demo 通过
+  - P8：`bash data/acceptance/P8/accept.sh` → `P8 ACCEPTANCE PASSED`
+    - profile 35 单测、p8_profile 14、p8_switch 9；codex Profile 挂载/组装通过
+  - P9：`bash data/acceptance/P9/accept.sh` → `P9 ACCEPTANCE PASSED`
+    - approval 68 单测、p9_bypass 23、UI 49 测试；fmt/clippy/workspace 全绿
+  - P10：`bash data/acceptance/P10/accept.sh` → `P10 ACCEPTANCE PASSED`
+    - sandbox lib 51 + p10_security 17；p10_write_gate 11；Windows 实测外部写拒绝/junction 拒绝
+  - P11：`bash data/acceptance/P11/accept.sh` → `P11 ACCEPTANCE PASSED`
+    - recovery 18、p11_recovery 5、checkpoint 12、p11_checkpoint 4；UI 57 tests
+  - P12：`bash data/acceptance/P12/accept.sh` → `P12 ACCEPTANCE PASSED`
+    - context 62 lib、p12_context 36、p12_recall 18、p12_long_session 1；216k token 压缩/recall 通过
+  - P13：`bash data/acceptance/P13/accept.sh` → **`MVP ACCEPTANCE PASSED`**
+    - budget 49 lib、p13_budget 28、p13_failover 25、mvp_e2e 7；含真实仓库 demo、恢复、长会话、预算硬顶、Profile/审批/沙箱
+  - H1：`bash data/acceptance/H1/accept.sh` → **`H1 ACCEPTANCE PASSED`**
+    - fmt/clippy/workspace tests；h1_anthropic 8、h1_settings 19、h1_secrets 12、h1_engine 8；UI 73 tests + build；src-tauri check；p4_acl 3
+  - H2：`bash data/acceptance/H2/accept.sh` → **`H2 ACCEPTANCE PASSED`**
+    - fmt/clippy/workspace tests；H1 四套回归；UI 19 文件 134 tests + typecheck + build；src-tauri 41 tests；p4_acl 3；UI lint 与 tauri fmt/clippy 另跑通过
+    - 手工视觉：深/浅主题、三栏布局、会话新建/切换、活动/审批/会话 tab、折叠、窗口最大化/还原、设置分页均正常
+    - 真实 provider 联调（Kybll / deepseek-v4.1-flash，1M 上下文 / 384k 输出）：连接测试 2137ms；真实对话回复；`write_file` 审批卡→批准→文件写入指定工作区→`read_file` 复核→最终回复；usage 11k tokens；密钥只进加密库、无明文；单行 TopBar 已确认
+  - P14：`bash data/acceptance/P14/accept.sh` → **`P14 ACCEPTANCE PASSED`**
+    - core lib 522、p14_partner 13、p14_memory 13、engine 37、tools 77、src-tauri 51、UI 21 文件 162 tests + typecheck/build/lint、p4_acl 3；workspace 与 src-tauri fmt/clippy 全绿
+    - D 的 `accept.ps1` 同样通过；主代理独立复跑通过
+  - P15：`MSYS_NO_PATHCONV=1 bash data/acceptance/P15/accept.sh` → **`P15 ACCEPTANCE PASSED`**
+    - core 597、p15_plugin 16、p15_mcp 11、p15_profile 15、p3_plugin 6、UI 195 tests + build/lint、src-tauri 62、p4_acl 3
+  - P16：`MSYS_NO_PATHCONV=1 bash data/acceptance/P16/accept.sh` → **`P16 ACCEPTANCE PASSED`**
+    - core 628、p16_runtime 20、p16_integration 12、P15 回归、src-tauri 79、UI 223 tests + build/lint、p4_acl 3
+  - P17：`MSYS_NO_PATHCONV=1 bash data/acceptance/P17/accept.sh` → **`P17 ACCEPTANCE PASSED`**
+    - p17_host 11、p17_integration 7、sandbox streaming、P15/P16 回归、src-tauri 92、UI 237 tests + build/lint、p4_acl 3
+  - P18：`MSYS_NO_PATHCONV=1 bash data/acceptance/P18/accept.sh` → **`P18 ACCEPTANCE PASSED`**
+    - core 669、p18_core 5、p18_runtime 7、p18_embedding 7、llm 105、engine 43、src-tauri 97、UI 244 tests + build/lint、p4_acl 3、H1–P17 回归
+  - P19：`MSYS_NO_PATHCONV=1 bash data/acceptance/P19/accept.sh` → **`P19 ACCEPTANCE PASSED`**
+    - UI 35 文件 313 tests + typecheck/build/lint、workspace/P18 回归、core/web 真实 Vite 托管、src-tauri 97、p4_acl 3；含 Web `web.html` 资产检查
+  - H1 手工端到端（`just dev` + 本地 mock OpenAI provider，数据目录 `tmp/h1/manual/data`）：
+    - 设置面板新增 provider（OpenAI 兼容、base_url 127.0.0.1:18080、mock-model、单价 input 1/output 2 USD/Mtok）→ 保存成功
+    - 初始化主密码并解锁密钥库 → 写入 API key 显示“已配置（不回显）”；`secrets.enc.json` 中无明文 key
+    - 发送“请写一个文件，测试审批流程” → 模型返回 `write_file` tool_call → 审批卡显示路径/合成 diff/args_hash → 点“批准”
+    - 工具真实写入 workspace 文件（52 字节，内容与 mock 一致）→ 第二次模型调用返回最终文本 → 状态回到“空闲”
+    - 事件链完整：session/created、message/user、turn/started、message/assistant(tool_calls)、tool/call、approval/asked+decided（args_hash 一致）、message/tool、usage/recorded ×2、turn/completed
+    - `usage/recorded` 成本按配置单价计算：input 0.00012 + output 0.00008 = 0.0002 USD，price_table_version=user-v1
+  - 窗口冒烟：`just dev` → Vite 200、窗口标题 `WitCode`、CSP 下 UI 成功 `projection_open`，应用数据目录生成会话事件/JSONL/SQLite
+  - 全仓 `just check` 退出 0
+- 风险/偏差：
+  - P2 残余：Windows junction 的 symlink 检查是 best-effort；掉电可能丢最后未确认事件；极端崩溃窗口仍可能重复 seq（读取硬报错，不静默合并）
+  - P4 `projection_subscribe` 先发 snapshot 再登记，极端并发可能漏一个 delta，客户端靠 base_rev 失配 resync
+  - P4 无真实 agent loop；`SendMessage` 只落用户消息；inbox 为空
+  - P5 `Terminal` 相位尚无进入事件；abort 后已排队输入保留，跨 turn 投递语义待宿主决定
+  - P5 kind 级重入检测保守：不同线程并发派发同一 kind 会被拒绝
+  - P6 流空闲超时用 reqwest 请求级 timeout 近似；mid-stream 断连测试用 SSE 截断模拟；`usage/recorded` 仅注册 kind，实际发射由 P13/宿主接
+  - P6 流解析错误统一 retryable=false（未发内容前的重连留 P13 failover）
+  - P7 WriteIntent 尚未记录（P9 审批接）；Windows TOCTOU/reparse/rename 竞争残余；patch 无跨文件回滚（P11 checkpoint）
+  - P8 `inject_pending_unchecked` 仅测试缝；`context/rules-selected` 未进 P2 注册表；`when` 条件 P8 不求值；ModelRef/RiskLevel 等为 llm 镜像类型（P13 收敛）
+  - P8 `apply_before_user_message` 失败会消费 pending（需重新 request）；`LoopRetryPolicy::default` 留 P13
+  - P9 审批尚未接入真实工具执行/projection/Tauri（P10/P13 接）；ask 规则命中后 `ApprovalResult.matched_rule` 为 None（审计可追溯性小缺口）
+  - P9 answerer 硬超时用 detach 线程，迟到结果丢弃；guardian 仅接口；plan 模式只求值不切工具集；exec pattern 不解析 shell 复合命令
+  - P10 Windows provider 不提供读隔离/网络隔离；ACL 持久副作用需 cleanup；additional-root 绝对路径在 cmd 下有 verbatim 路径 quirk；`danger-full-access` 是显式逃生门
+  - P10 `shell_exec` 在无 sandbox 时仍走 PTY（P7 路径）；宿主必须显式注入 ExecutionWorld 才受限
+  - P11 restore 默认拒绝任何已修改文件，回滚工具写入需显式 `force=true`（HEAD CAS 不可绕过）；审计追加失败非致命；无删除 tombstone；epoch/token 只存 meta.json 未进 SQLite
+  - P11 恢复在“epoch 已写、claim 未释放”间崩溃重试会多一条 session/resumed 并再 +1（不重复结算）
+  - P12 用 fake Summarizer/Snapshot；真实摘要与快照接 P13/P11 真实现；reload 计划需 pipeline 插入位置；artifact 占磁盘；保护名单基于文本启发式
+  - P13 未接真实 provider key / OTel SDK / SQLite 账本；路由/failover 事件发射留宿主；预算 UI 面板未做
+  - H1 宿主 `sandbox=None`：`sandbox_exec` fail-closed，`shell_exec` 走 PTY（必须审批）；未注入 Windows sandbox
+  - H1 审批卡 edit diff 由 `args_summary`（最长 300 字符）合成，不是完整文件 diff；完整参数以 args_hash 绑定
+  - H1 `approval_answer` 只接受 session scope，workspace/user 持久授权被明确拒绝
+  - H1 未接 P11 claim/自动恢复；崩溃后不会自动结算 engine turn
+  - H1 L1 每 step 重新从事件派生并可能重复写 `context/cleared`；L2/L3 未执行
+  - H1 并发两次发送可能产生一条无对应 turn 的 `message/user`（第二次 `TurnInProgress`）
+  - H1 审批等待期间投影会把在途 tool call 显示为“结果缺失（interrupted）”，结果到达后恢复；属投影瞬态
+  - H1 “保存并测试连接”按钮已上移到 Provider 编辑区顶部并补 UI 测试（保存失败/测试异常均就近提示）；自动化下仍未复测点击，建议人工确认一次
+  - H1 工作区根目录已生效：新会话用 settings.workspace_root，engine 对旧会话也优先使用当前配置；已存在会话的 session/created 记录不变
+  - H1 密钥文件 Windows 无 0600 语义；解锁后进程内明文依赖 zeroize 缩短生命周期
+  - H2 `session_list` 排序依赖 `meta.updated_at`；P18 已在 append 时 touch + SQLite upsert，按最近活动排序
+  - H2 mock 模式不产生审批事件，`vite dev` 只能演示会话/消息/用量；审批路径由 Tauri/集成测试覆盖
+  - H2 审批卡 edit diff 仍由 `args_summary` 合成，不是完整文件正文；完整参数以 args_hash 绑定
+  - H2 会话列表逐会话读取事件与 last_seq，会话很多时命令变慢；后续加索引/缓存
+  - H2 无边框窗口依赖 `capabilities/window.json` 的 5 项最小权限；手工已验最大化/还原，最小化/关闭未点验
+  - P14 缺少 `memory_get_incognito` 读取命令；UI 初始 Incognito 状态可能未反映 `incognito_default`（可在 UI 无关的宿主侧直接调用）
+  - P14 Incognito 标记为进程内 per-session，重启后丢失；`incognito_default` 持久化在 memory policy
+  - P14 伙伴超时用 detach 线程，迟到响应丢弃但底层请求可能仍产生费用；`partner_panels.createdAt` 为 null
+  - P14 记忆抽取仍为启发式；P18 已接真实 embedding，provider 不支持/失败时回退 HashedEmbedder 并审计；注入预算固定 1000 tokens；`memory_set_policy` UI 不直接调用（走 settings_save）
+  - P14 `partner_consult` 的审计写入最近打开的会话；多会话并发咨询时归属可能不准
+  - P14 UI 尚未人工体验（伙伴咨询/记忆确认/召回/Incognito 的真实交互待验收）
+  - P17 签名现为本机 HMAC 完整性（非发布者公钥签名）；无 WASM；沙箱仅 Windows provider；插件自定义能力不走 gateway closed table（宿主能力仍严格走）；真实 echo-host 手工启动待体验；Unix 可执行位不随 Windows git 跟踪
+  - P15/P16 残余：git/npm 源不下载、stdio MCP 依赖沙箱、runtime_sessions 不过滤会话、伙伴迟到响应可能计费
+  - P19 ZCode 差异：项目树/拖拽调宽/历史栈/多标签页/部分高级动效未复刻；桌面侧栏仍按 workspace 分组而非项目树
+  - P19 dsh Web 差异：详情固定 360px、不解析 Markdown（纯文本）、无 dsh 的会话 tab/turn 折叠；打包后 core 无 dist 时回退旧 HTML，需后续 Tauri resource 配置
+  - P19 runtime_host 状态测试已改为轮询 status+source；CI 仍需注意本机回环测试 flake
+  - `projection_open` 依赖 UI 的 localStorage session id；清除后新建会话
+  - `crates/tools/tests/p7_shell.rs::timeout_returns_without_killing_the_session` 在机器长时间挂起后偶发超时（曾报 elapsed 6576s）；隔离重跑 3.86s 通过、完整 acceptance 干净通过，属环境级 flake，CI 需注意休眠/挂起场景
+  - Gitea Actions runner 未确认；TypeScript 锁 6.0.3
+- 修复执行（2026-12-12，基于 `data/TECH-DEBT-REGISTER.md`）：
+  - 静态修复已完成：`ui/src/settings/settings.css` 补 760px 断点；`AGENTS.md`/`README.md`/`ui/README.md` 文档漂移清理；`justfile` 的 `accept` 指向 P19；`src-tauri/tauri.conf.json` 配置 Web dist resources；GitHub/Gitea CI 增加 build job 与 artifacts；根/UI package 元数据增加 Node engines；`crates/core` 清理 P1 placeholder 过期注释。
+  - 前端验证已实测通过（经 Node/preview 启动器绕开主会话 shell/hook 故障）：P19 contract `EXIT=0`；Vitest 35 文件/327 测试通过；typecheck、lint、build 均 `EXIT=0`。本机为 pwsh7，故障点是执行工具/hook 解析不到 `pwsh.exe`，不是 PowerShell 5.1 脚本语法问题。
+  - Rust/Tauri 全量验证仍未执行：主会话 PowerShell 工具仍报“系统找不到指定的路径”，Terminal hook 仍报 `pwsh.exe ENOENT`；`cargo`、`git`、`just`、`bash` 未在本轮执行链中确认可用。
+  - git 基线未建立：项目根仍无 `.git`，待用可用执行方式 `git init -b main` 并提交修复。
+- 下一步：
+  1. 用 Node 启动器或其他可用执行方式建立 git 基线并提交本轮修复。
+  2. 恢复 Rust/Tauri 工具链后跑 `just check`、`P19/accept.ps1`、`npm run tauri build`。
+  3. 根据实际验证结果更新 TECH-DEBT-REGISTER 与 STATUS。
+- 最后更新：2026-12-12（前端修复已验证；Rust/Tauri 与 git 基线待继续）

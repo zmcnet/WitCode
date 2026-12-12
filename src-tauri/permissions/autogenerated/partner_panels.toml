@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-partner-panels"
+description = "Enables the partner_panels command without any pre-configured scope."
+commands.allow = ["partner_panels"]
+
+[[permission]]
+identifier = "deny-partner-panels"
+description = "Denies the partner_panels command without any pre-configured scope."
+commands.deny = ["partner_panels"]

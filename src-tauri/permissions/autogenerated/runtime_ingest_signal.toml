@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-runtime-ingest-signal"
+description = "Enables the runtime_ingest_signal command without any pre-configured scope."
+commands.allow = ["runtime_ingest_signal"]
+
+[[permission]]
+identifier = "deny-runtime-ingest-signal"
+description = "Denies the runtime_ingest_signal command without any pre-configured scope."
+commands.deny = ["runtime_ingest_signal"]

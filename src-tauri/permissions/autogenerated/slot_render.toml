@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-slot-render"
+description = "Enables the slot_render command without any pre-configured scope."
+commands.allow = ["slot_render"]
+
+[[permission]]
+identifier = "deny-slot-render"
+description = "Denies the slot_render command without any pre-configured scope."
+commands.deny = ["slot_render"]

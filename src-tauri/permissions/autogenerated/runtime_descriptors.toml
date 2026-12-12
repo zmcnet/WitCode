@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-runtime-descriptors"
+description = "Enables the runtime_descriptors command without any pre-configured scope."
+commands.allow = ["runtime_descriptors"]
+
+[[permission]]
+identifier = "deny-runtime-descriptors"
+description = "Denies the runtime_descriptors command without any pre-configured scope."
+commands.deny = ["runtime_descriptors"]

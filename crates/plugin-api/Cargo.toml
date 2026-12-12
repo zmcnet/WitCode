@@ -1,0 +1,11 @@
+[package]
+name = "witcode-plugin-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "WitCode plugin author-facing pure type package (manifest v0)."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

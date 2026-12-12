@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-projection-subscribe"
+description = "Enables the projection_subscribe command without any pre-configured scope."
+commands.allow = ["projection_subscribe"]
+
+[[permission]]
+identifier = "deny-projection-subscribe"
+description = "Denies the projection_subscribe command without any pre-configured scope."
+commands.deny = ["projection_subscribe"]
