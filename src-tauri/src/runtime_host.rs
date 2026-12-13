@@ -43,8 +43,7 @@ use witcode_core::agent_runtime::{
     arbitrate, detect, is_valid_rule_id, parse_osc_signal, plan_resume, strip_osc_sequences,
     AgentRuntimeDescriptor, CompiledScreenManifest, ResumeKind, ResumeOutcome,
     ResumeUnavailableReason, RuntimeDecision, RuntimeSessionMeta, RuntimeSessionStore,
-    RuntimeStatus, StateArbiter, StateSignal, StateSource, UpsertOutcome,
-    SESSION_REF_PLACEHOLDER,
+    RuntimeStatus, StateArbiter, StateSignal, StateSource, UpsertOutcome, SESSION_REF_PLACEHOLDER,
 };
 use witcode_core::approval::{
     ApprovalAnswerer, ApprovalAuditEvent, ApprovalAuditKind, ApprovalContext, ApprovalOutcome,
@@ -667,7 +666,9 @@ impl TranscriptWriter {
             .open(&self.path)
         {
             Ok(file) => {
-                self.bytes = std::fs::metadata(&self.path).map(|meta| meta.len()).unwrap_or(0);
+                self.bytes = std::fs::metadata(&self.path)
+                    .map(|meta| meta.len())
+                    .unwrap_or(0);
                 self.file = Some(file);
             }
             Err(error) => {
@@ -741,19 +742,16 @@ fn is_safe_path_component(value: &str) -> bool {
         && value != "."
         && value != ".."
         && value.len() <= 128
-        && value
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.'))
+        && value.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
+        })
 }
 
 fn transcript_dir(root: &Path, runtime_id: &str) -> Result<PathBuf, String> {
     if !is_safe_path_component(runtime_id) {
         return Err(format!("无效的运行时 id：{runtime_id}"));
     }
-    Ok(root
-        .join("runtimes")
-        .join("transcripts")
-        .join(runtime_id))
+    Ok(root.join("runtimes").join("transcripts").join(runtime_id))
 }
 
 fn transcript_path(root: &Path, runtime_id: &str, pane_id: &str) -> Result<PathBuf, String> {
@@ -1623,11 +1621,7 @@ impl RuntimeHost {
         let source = match source {
             "hook" => StateSource::Hook,
             "osc" => StateSource::Osc,
-            other => {
-                return Err(format!(
-                    "无效的信号来源 `{other}`：仅允许 hook|osc"
-                ))
-            }
+            other => return Err(format!("无效的信号来源 `{other}`：仅允许 hook|osc")),
         };
         let status = RuntimeStatus::from_token(status)
             .ok_or_else(|| format!("无效的运行时状态 `{status}`"))?;
@@ -2652,9 +2646,7 @@ fn normalize_evidence(evidence: Option<String>) -> Result<Option<String>, String
         return Ok(None);
     }
     if value.chars().count() > MAX_SIGNAL_EVIDENCE_CHARS {
-        return Err(format!(
-            "evidence 超过 {MAX_SIGNAL_EVIDENCE_CHARS} 字符"
-        ));
+        return Err(format!("evidence 超过 {MAX_SIGNAL_EVIDENCE_CHARS} 字符"));
     }
     if value.chars().any(char::is_control) {
         return Err("evidence 不能包含控制字符".to_owned());
@@ -3533,7 +3525,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         assert!(
             wait_until(Duration::from_secs(20), || {
                 host.state("fake")
-                    .map(|view| view.status == "working" && view.source.as_deref() == Some("screen"))
+                    .map(|view| {
+                        view.status == "working" && view.source.as_deref() == Some("screen")
+                    })
                     .unwrap_or(false)
             }),
             "screen rule observed first"
@@ -3552,13 +3546,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             .ingest_signal("fake", "hook", "idle", Some("bad rule".to_owned()), None)
             .is_err());
         assert!(host
-            .ingest_signal(
-                "fake",
-                "hook",
-                "idle",
-                None,
-                Some("line\nbreak".to_owned())
-            )
+            .ingest_signal("fake", "hook", "idle", None, Some("line\nbreak".to_owned()))
             .is_err());
         assert!(host
             .ingest_signal("ghost", "hook", "idle", None, None)
