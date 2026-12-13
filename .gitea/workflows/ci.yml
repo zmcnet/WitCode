@@ -107,7 +107,10 @@ jobs:
           if [ -f ui/package-lock.json ]; then npm --prefix ui ci; else npm --prefix ui install; fi
 
       - name: Build Tauri bundles
-        run: npm run tauri build
+        # 显式指定 Linux 目标；NSIS 由 Windows CI 构建，见 .github/workflows/ci.yml。
+        # 若私有 runner 下载 Tauri 工具超时，请在 runner 环境变量中配置
+        # HTTPS_PROXY / HTTP_PROXY / ALL_PROXY，而不是把代理地址写进仓库。
+        run: npm run tauri build -- --bundles deb,appimage
 
       - name: Upload Linux bundles
         uses: actions/upload-artifact@v4

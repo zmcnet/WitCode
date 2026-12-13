@@ -87,7 +87,10 @@ jobs:
           if [ -f ui/package-lock.json ]; then npm --prefix ui ci; else npm --prefix ui install; fi
 
       - name: Build Tauri bundles
-        run: npm run tauri build
+        # 显式指定 Windows 目标，避免 bundle.targets="all" 触发不必要的跨平台工具链。
+        # 若自托管 runner 无法直连 GitHub（NSIS/WiX 下载超时），在 runner 环境变量中配置
+        # HTTPS_PROXY / HTTP_PROXY / ALL_PROXY；不要把代理地址或凭据写死在仓库里。
+        run: npm run tauri build -- --bundles nsis,msi
 
       - name: Upload Windows bundles
         uses: actions/upload-artifact@v4
