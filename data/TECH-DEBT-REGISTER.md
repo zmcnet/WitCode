@@ -154,15 +154,16 @@ WitCode **不是传统意义上的烂尾屎山**：它有清晰的规格、决�
 - 建议：确认 runner，并把结论写回 OPEN-QUESTIONS / STATUS。
 - 是否阻塞交付：对 Gitea 主流程是。
 
-### TD-DELIVERY-003 — `bundle.targets = "all"` 但无安装包产物（A）
+### TD-DELIVERY-003 — `bundle.targets = "all"` 但无安装包产物（A，本地 NSIS 已闭环）
 
 - 证据：
   - `src-tauri/tauri.conf.json:34` `"targets": "all"`；
   - 仓库内无 `.msi/.exe/.dmg/.deb/AppImage`；
   - `bundle` 段无 updater/signing 配置。
-- 影响：`all` 可能要求多平台工具链；当前无法验证任一分发格式；无签名不利于组织分发。
+- 影响：`all` 可能要求多平台工具链；仓库内仍无分发产物；无签名不利于组织分发。
 - 建议：MVP 先显式 `nsis`/`msi`，跑通一次并留校验和；再逐步扩展平台。
-- 是否阻塞交付：**是**。
+- 是否阻塞交付：**部分**。Windows NSIS 本地已跑通，但产物未签名、MSI 与 CI 未实跑。
+- 2026-12-13 实测更新：在 Git Bash 中设置 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY=http://192.168.20.90:7890` 后运行 `npm run tauri build -- --bundles nsis` 退出码 0，生成 `src-tauri/target/release/bundle/nsis/WitCode_0.1.0_x64-setup.exe`，6,100,637 字节，SHA-256 `02CB9CD8CFF8935F8900D3AE4BD16CF1D456FB516F443A3F62F0C24E1451E2B4`。原 `timeout: global` 确认为 Tauri 下载 NSIS 3.13 zip 的境外网络超时，与业务代码无关。复现说明见 `deploy/build-nsis-windows.md`。首轮曾因运行中的 `witcode.exe` 占用文件导致 `LNK1104`，结束进程后通过。CI 尚未实跑。
 
 ### TD-DELIVERY-004 — Web dist 未纳入 Tauri resources（A）
 
@@ -493,12 +494,12 @@ WitCode **不是传统意义上的烂尾屎山**：它有清晰的规格、决�
 ### TD-FE-007 — 后端已注册但 UI 未调用的 real capability（A）
 
 - 证据：
-  - `mcp_install` / `mcp_confirm`：后端在 `src-tauri/src/lib.rs:736-737` 注册，UI `ui/src` 无调用；`McpServersSection.tsx:94,130` 明确写安装/确认入口在插件页或后续版本。
+  - `mcp_install` / `mcp_confirm`：2026-12-13 已补 UI 安装/确认入口（`McpServersSection.tsx` 表单、`mcpApi.ts` 的 install/confirm），本项关闭；真实 Tauri 链路仍待人工体验。
   - `secrets_status`、`memory_set_policy`、`plugin_grants_set`、`plugin_call`、`plugin_subscribe`：扫描结果显示 UI 无直接调用；其中部分由 settings_save 或 gateway 间接覆盖，但用户入口不完整。
   - `runtime/api.ts:44-63` 的 `invokeFirst` fallback 别名 `runtime_list_descriptors`、`runtime_pane_list`、`runtime_list_sessions`、`runtime_set_pinned`、`runtime_resume_session` 在 `generate_handler!` 中未注册；当前因 canonical 命令存在而不触发，fallback 永远不会生效。
 - 影响：真实能力存在但用户无法操作；某些 fallback 是死代码，且错误识别依赖中英文字符串文本。
-- 建议：补 MCP 安装/确认表单与 memory incognito 初始状态读取；删除无效 fallback 别名，改为结构化命令能力探测。
-- 是否阻塞交付：MCP 安装/确认对用户承诺的功能是阻塞；其余按产品范围决定。
+- 建议：补 memory incognito 初始状态读取；删除无效 fallback 别名，改为结构化命令能力探测。
+- 是否阻塞交付：memory incognito 初始状态与其余入口按产品范围决定；MCP 安装/确认本项已关闭。
 
 ### G.3 代码异味检查结果（正面结论）
 
@@ -610,8 +611,9 @@ WitCode **不是传统意义上的烂尾屎山**：它有清晰的规格、决�
 ### J.3 当前未能完成的工作
 
 - git 基线已完成：项目根已用 PortableGit 执行 `git init -b main`，首次提交 `f9074fc chore: apply hardening fixes from deep audit`；本轮 STATUS/登记表同步包含在后续 commit。
-- Rust / Tauri 全量验证无法执行：`cargo`、`git`、`just`、`bash` 仍不在可用 PATH；本轮只完成前端/P19 contract 验证。
-- 打包态验证未执行：Tauri resources 与 CI build job 只做了静态配置，未实跑 `npm run tauri build`。
+- 2026-12-13 更新：Rust/Tauri 工具链已可用，`npm run tauri build -- --bundles nsis` 经代理实测成功并产出安装包（详见 TD-DELIVERY-003 与 `deploy/build-nsis-windows.md`）；`just check`、`P19/accept.ps1` 本轮未执行。
+- 打包态 Web 分享页仍未验证：Tauri resources 静态配置存在，但没有在安装包内实测 `web.html` 加载。
+- CI runner 未实跑：GitHub Actions 与 Gitea Actions 均只完成了配置修改。
 
 ### J.4 下一步最小闭环
 

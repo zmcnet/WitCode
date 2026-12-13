@@ -217,9 +217,21 @@
 - 修复执行（2026-12-12，基于 `data/TECH-DEBT-REGISTER.md`）：
   - 静态修复已完成：`ui/src/settings/settings.css` 补 760px 断点；`AGENTS.md`/`README.md`/`ui/README.md` 文档漂移清理；`justfile` 的 `accept` 指向 P19；`src-tauri/tauri.conf.json` 配置 Web dist resources；GitHub/Gitea CI 增加 build job 与 artifacts；根/UI package 元数据增加 Node engines；`crates/core` 清理 P1 placeholder 过期注释。
   - 前端验证已实测通过（经 Node/preview 启动器绕开主会话 shell/hook 故障）：P19 contract `EXIT=0`；Vitest 35 文件/327 测试通过；typecheck、lint、build 均 `EXIT=0`。本机为 pwsh7，故障点是执行工具/hook 解析不到 `pwsh.exe`，不是 PowerShell 5.1 脚本语法问题。
-  - Rust/Tauri 全量验证仍未执行：主会话 PowerShell 工具仍报“系统找不到指定的路径”，Terminal hook 仍报 `pwsh.exe ENOENT`；`cargo`、`git`、`just`、`bash` 未在本轮执行链中确认可用。
+  - 工具链现状（2026-12-13）：Git、cargo 1.100.1、rustc 1.100.1、Node 22.24、npm 10.9、bash、pwsh7 均已在当前 Git Bash 环境确认可用；`just` 不在 PATH，验收脚本走各阶段 `.ps1`/`.sh`。
+  - Rust/Tauri 全量验收已在本轮执行：`powershell -NoProfile -ExecutionPolicy Bypass -File data/acceptance/P19/accept.ps1` → **P19 ACCEPTANCE PASSED**（含 workspace tests、UI 36 文件/336 测试、src-tauri serial tests、p4_acl；EXIT=0）；`just` 不在 PATH，未跑 `just check`；`npm run tauri build -- --bundles nsis` 已实测通过。
   - git 基线已建立：项目根已执行 `git init -b main`；首次提交 `f9074fc chore: apply hardening fixes from deep audit`，文档同步提交 `e20b6ec docs: record verified frontend fixes and git baseline`。
+- 打包态验证（2026-12-13，Windows 本机实测）：
+  - 用局域网代理 `http://192.168.20.90:7890` 设置 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` 后运行 `npm run tauri build -- --bundles nsis`，退出码 0。
+  - 产物：`src-tauri/target/release/bundle/nsis/WitCode_0.1.0_x64-setup.exe`，6,100,637 字节（约 5.82 MiB），SHA-256 `02CB9CD8CFF8935F8900D3AE4BD16CF1D456FB516F443A3F62F0C24E1451E2B4`。
+  - 原 `timeout: global` 是 Tauri 下载 NSIS 3.13 zip 时境外网络超时，设置标准代理后下载、哈希校验、makensis 均成功；本机 `127.0.0.1:7890` 实测不可用。
+  - 首轮重试曾遇到 `LNK1104` 无法覆盖 `witcode.exe`，原因是运行中的 exe 持有文件句柄；结束进程后重跑通过。复现命令和排错要点见 `deploy/build-nsis-windows.md`。
+- MCP 前台入口（2026-12-13）：
+  - 设置 → MCP 服务器新增安装表单（stdio/http）、pending 项确认授权、移除二次确认；支持 id/name/command/args/env 键名/http URL/allowed_tools/声明摘要校验。
+  - 声明摘要改为必填并明确“系统不会自动生成”，与客户端校验和后端 fail-closed 行为一致。
+  - 前端复验：Vitest 36 文件/336 测试、typecheck、lint、build 全部通过；P19 UI 合同检查通过。
+  - P19 阶段复验（2026-12-13）：`P19 ACCEPTANCE PASSED`（EXIT=0，含 workspace tests、UI 36/336、src-tauri serial、p4_acl）。
+  - 真实 Tauri `mcp_install` / `mcp_confirm` 链路尚未人工点击验收；`SettingsPanel` 导航提示已同步安装/确认入口。
 - 下一步：
-  1. 恢复 Rust/Tauri 工具链后跑 `just check`、`P19/accept.ps1`、`npm run tauri build`。
-  2. 根据实际验证结果更新 TECH-DEBT-REGISTER 与 STATUS，并关闭已解决债务项。
-- 最后更新：2026-12-12（前端修复已验证，git 基线已建立；Rust/Tauri 待继续）
+  1. 在安装包内实测 Web 分享页是否加载真实 `web.html`（TD-DELIVERY-004 打包态仍待验证）。
+  2. 在有 runner 的 CI 上实跑 `--bundles nsis,msi` 与 artifact 上传。
+- 最后更新：2026-12-13（MCP 设置入口完成并通过前端门禁；P19 阶段验收通过；Windows NSIS 打包经代理实测通过）
