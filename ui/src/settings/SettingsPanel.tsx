@@ -397,9 +397,10 @@ const TABS: readonly {
   {
     id: 'mcp',
     label: 'MCP 服务器',
-    hint: '服务器列表 · 移除',
+    hint: '列表 · 安装 · 确认 · 移除',
     title: 'MCP 服务器',
-    description: '读取 mcp_list，展示 transport 与状态；支持二次确认移除。',
+    description:
+      '读取 mcp_list，展示 transport 与状态；支持添加声明、确认授权与二次确认移除。',
     group: 'agent',
     keywords: ['mcp', '服务器', 'server', 'transport', '工具'],
   },

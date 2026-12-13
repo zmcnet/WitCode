@@ -9,10 +9,12 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { AppearanceSection } from './AppearanceSection'
+import { McpServersSection } from './McpServersSection'
 import { MemorySettingsSection } from './MemorySettingsSection'
 import { RegularSection } from './RegularSection'
 import { SettingsPanel } from './SettingsPanel'
 import type { SettingsApi } from './api'
+import type { McpApi } from './mcpApi'
 import { defaultSettings, type Settings } from './types'
 
 interface HarnessProps {
@@ -58,6 +60,44 @@ function makeSettingsApi(settings: Settings = defaultSettings()): SettingsApi {
 }
 
 afterEach(cleanup)
+
+describe('McpServersSection — 安装与确认入口', () => {
+  it('展示添加表单，并对 pending 项提供确认入口', async () => {
+    const api: McpApi = {
+      mode: 'tauri',
+      list: vi.fn(async () => [
+        {
+          id: 'remote-docs',
+          name: 'Remote Docs',
+          transportKind: 'http',
+          state: 'pending',
+          connected: false,
+          toolCount: 0,
+          granted: false,
+          allowedTools: [],
+          envKeys: [],
+          declarationDigest: 'sha256:abc',
+          transport: { url: 'https://example.com/mcp' },
+        },
+      ]),
+      install: vi.fn(async () => {
+        throw new Error('unexpected')
+      }),
+      confirm: vi.fn(async () => {
+        throw new Error('unexpected')
+      }),
+      remove: vi.fn(async () => {}),
+    }
+    render(<McpServersSection api={api} />)
+
+    expect(screen.getByRole('button', { name: '添加 MCP Server' })).toBeTruthy()
+    expect(screen.getByLabelText('Server ID')).toBeTruthy()
+    expect(
+      await screen.findByRole('button', { name: '确认 MCP 服务器 remote-docs' }),
+    ).toBeTruthy()
+    expect(api.list).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('RegularSection', () => {
   it('edits workspace root, budget, max steps and system prompt', () => {

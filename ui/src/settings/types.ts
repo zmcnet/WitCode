@@ -81,6 +81,12 @@ export const DEFAULT_MAX_STEPS = 16
 export const DEFAULT_PRICING_CURRENCY = 'USD'
 export const DEFAULT_PRICING_VERSION = 'user-v1'
 
+/** MCP server id (matches the Rust projection-name segment validation). */
+export const MCP_SERVER_ID_PATTERN = '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+
+/** MCP env key: names only, never `KEY=value`. */
+export const MCP_ENV_KEY_PATTERN = '^[A-Za-z_][A-Za-z0-9_]*$'
+
 export const PROTOCOL_LABELS: Record<ProviderProtocol, string> = {
   openai_compatible: 'OpenAI 兼容',
   anthropic: 'Anthropic',
