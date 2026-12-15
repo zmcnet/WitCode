@@ -7,6 +7,7 @@ AI 编程 Agent 工作台：桌面优先（Tauri 2 + Rust 核心），三大正�
 | 文档 | 内容 |
 |---|---|
 | [AGENTS.md](AGENTS.md) | 开发代理启动提示词与铁律 |
+| [data/HANDOFF-DESKTOP-2026-12-15.md](data/HANDOFF-DESKTOP-2026-12-15.md) | **桌面端接手文档**：现状盘点、缺口、S1–S5 路线与任务书 |
 | [data/SPEC-v2.md](data/SPEC-v2.md) | 架构与数据契约（唯一技术真源） |
 | [data/DEVELOPMENT-PLAN.md](data/DEVELOPMENT-PLAN.md) | P1–P17 原始阶段计划；P18/P19/H1/H2 见 STATUS 与 decisions |
 | [data/STATUS.md](data/STATUS.md) | 当前进度（阶段真源） |
