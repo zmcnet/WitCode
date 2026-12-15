@@ -148,6 +148,13 @@ export function ChatView({
 
   const streamText = streaming?.text ?? ''
   const hasStreamText = streamText.length > 0
+  // A final assistant reply (no tool calls) has already replaced the stream
+  // tail; the engine only records usage and emits turn/completed next, so hide
+  // the working dots during that short window instead of flashing them.
+  const lastVisibleMessage = visibleMessages[visibleMessages.length - 1]
+  const finalAssistantLanded =
+    lastVisibleMessage?.role === 'assistant' &&
+    (lastVisibleMessage.tool_calls?.length ?? 0) === 0
   // Only show the newest non-empty tool arguments; older partial fragments add
   // noise without information.
   const streamTool = useMemo(() => {
@@ -409,7 +416,7 @@ export function ChatView({
               </p>
             )}
 
-            {isRunning && !hasStreamText && (
+            {isRunning && !hasStreamText && !finalAssistantLanded && (
               <div className="chat-working" role="status" aria-live="polite">
                 <span className="chat-working-dots" aria-hidden="true">
                   <span />

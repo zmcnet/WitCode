@@ -535,6 +535,11 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
     if (end === null) return
     if (state.activeId === null || end.sessionId !== state.activeId) return
     if (state.streaming !== null && state.streaming.turnId !== end.turnId) return
+    // A completed step's final assistant message is projected immediately after
+    // the stream end (decision 0022), often ~100ms later. Keep the finished tail
+    // visible until the projection, a status change or the session lifecycle
+    // clears it (see publishView) so the chat does not blink empty in between.
+    if (end.reason === 'completed') return
     clearStreaming()
   }
 

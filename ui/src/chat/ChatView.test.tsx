@@ -358,6 +358,57 @@ describe('ChatView — live stream tail', () => {
   })
 })
 
+describe('ChatView — working indicator visibility', () => {
+  it('shows the working dots while running and waiting on a user message', () => {
+    const messages: ProjectedMessage[] = [
+      { id: 'u1', role: 'user', content: '开始工作' },
+    ]
+    const { container } = render(
+      <ChatView
+        {...baseProps({ messages, status: 'running', running: true })}
+      />,
+    )
+
+    expect(container.querySelector('.chat-working')).toBeTruthy()
+  })
+
+  it('hides the working dots once the final assistant reply has landed', () => {
+    const messages: ProjectedMessage[] = [
+      { id: 'u1', role: 'user', content: '开始工作' },
+      { id: 'a1', role: 'assistant', content: '最终回复' },
+    ]
+    const { container } = render(
+      <ChatView
+        {...baseProps({ messages, status: 'running', running: true })}
+      />,
+    )
+
+    expect(container.querySelector('.chat-working')).toBeNull()
+    expect(container.querySelector('.chat-message-assistant')?.textContent).toContain(
+      '最终回复',
+    )
+  })
+
+  it('keeps the working dots while the last assistant message has tool calls', () => {
+    const messages: ProjectedMessage[] = [
+      { id: 'u1', role: 'user', content: '开始工作' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: '',
+        tool_calls: [{ call_id: 'c1', name: 'run', args: { cmd: 'ls' } }],
+      },
+    ]
+    const { container } = render(
+      <ChatView
+        {...baseProps({ messages, status: 'running', running: true })}
+      />,
+    )
+
+    expect(container.querySelector('.chat-working')).toBeTruthy()
+  })
+})
+
 describe('ChatView — streaming and navigation', () => {
   it('reveals the newest assistant tail while streaming and settles the rest', () => {
     const stable =

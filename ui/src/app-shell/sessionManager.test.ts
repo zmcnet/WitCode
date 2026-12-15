@@ -403,7 +403,7 @@ describe('createSessionManager — streaming tail', () => {
     manager.dispose()
   })
 
-  it('clears the tail on a matching stream-end', async () => {
+  it('keeps the tail on a matching completed stream-end but clears it on cancelled/error', async () => {
     const { fake, manager } = await bootStreaming()
 
     fake.streamDelta(deltaPayload('session-a', { textDelta: 'hello' }))
@@ -413,12 +413,70 @@ describe('createSessionManager — streaming tail', () => {
     fake.streamEnd({ sessionId: 'session-a', turnId: 'turn-9', reason: 'completed' })
     expect(manager.getState().streaming?.text).toBe('hello')
 
+    // A matching completed end keeps the finished tail until the projection lands.
+    fake.streamEnd({ sessionId: 'session-a', turnId: 'turn-1', reason: 'completed' })
+    expect(manager.getState().streaming?.text).toBe('hello')
+
+    // Cancelled / error ends still clear immediately.
     fake.streamEnd({ sessionId: 'session-a', turnId: 'turn-1', reason: 'cancelled' })
     expect(manager.getState().streaming).toBeNull()
 
-    // A later step opens a fresh tail naturally.
     fake.streamDelta(deltaPayload('session-a', { step: 2, textDelta: 'next' }))
     expect(manager.getState().streaming).toMatchObject({ step: 2, text: 'next' })
+
+    fake.streamEnd({ sessionId: 'session-a', turnId: 'turn-1', reason: 'error' })
+    expect(manager.getState().streaming).toBeNull()
+
+    // A different session id never touches the active tail either.
+    fake.streamDelta(deltaPayload('session-a', { step: 3, textDelta: 'third' }))
+    fake.streamEnd({ sessionId: 'session-b', turnId: 'turn-1', reason: 'cancelled' })
+    expect(manager.getState().streaming?.text).toBe('third')
+
+    manager.dispose()
+  })
+
+  it('clears a completed tail when the projected assistant message lands', async () => {
+    const { fake, manager } = await bootStreaming()
+
+    fake.streamDelta(deltaPayload('session-a', { textDelta: 'final text' }))
+    fake.streamEnd({ sessionId: 'session-a', turnId: 'turn-1', reason: 'completed' })
+    expect(manager.getState().streaming?.text).toBe('final text')
+
+    fake.pushProjection('session-a', {
+      type: 'delta',
+      gen: 1,
+      base_rev: 0,
+      patch: [
+        {
+          op: 'add',
+          path: '/messages/-',
+          value: { id: 'm-a2', role: 'assistant', content: 'final text' },
+        },
+      ],
+    })
+
+    expect(manager.getState().streaming).toBeNull()
+    expect(manager.getState().view.state?.messages).toHaveLength(2)
+    expect(manager.getState().view.state?.messages[1]?.content).toBe('final text')
+
+    manager.dispose()
+  })
+
+  it('clears a completed tail when the session status leaves running', async () => {
+    const { fake, manager } = await bootStreaming()
+
+    fake.streamDelta(deltaPayload('session-a', { textDelta: 'final text' }))
+    fake.streamEnd({ sessionId: 'session-a', turnId: 'turn-1', reason: 'completed' })
+    expect(manager.getState().streaming?.text).toBe('final text')
+
+    fake.pushProjection('session-a', {
+      type: 'delta',
+      gen: 1,
+      base_rev: 0,
+      patch: [{ op: 'replace', path: '/status', value: 'idle' }],
+    })
+
+    expect(manager.getState().streaming).toBeNull()
 
     manager.dispose()
   })

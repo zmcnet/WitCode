@@ -79,10 +79,15 @@ pub trait StreamSink: Send + Sync {
 - `ui/src/lib/stream.ts`：严格 normalize（非法 payload 丢弃，fail-closed），
   按 turnId/step 累积文本与工具参数。
 - `sessionManager` 维护 `streaming: StreamingTail | null`，只在内存：
-  跨会话 delta 忽略；以下任一情况清空——收到匹配的 `stream-end`、投影里
-  assistant 消息数量增加、会话状态离开 `running`、切换/新建会话、resync。
+  跨会话 delta 忽略；以下任一情况清空——收到匹配且 reason 为
+  `cancelled`/`error`/未知值的 `stream-end`、投影里 assistant 消息数量增加、
+  会话状态离开 `running`、切换/新建会话、resync。匹配的
+  `stream-end(completed)` 不清尾巴：引擎紧接着写入 `message/assistant`，
+  尾巴保留到投影消息落地再被替换，避免中间闪空/闪回“正在工作”。
 - `ChatView` 在 turns 之后渲染尾巴（`data-streaming="true"`、
-  `.chat-message-streaming`），有文本时隐藏"正在工作"三点指示器，并保持贴底滚动。
+  `.chat-message-streaming`），有文本时隐藏"正在工作"三点指示器，并保持贴底滚动；
+  当最后一条可见投影消息已是完整的 assistant 最终回复（无 tool_calls）时也隐藏三点，
+  避免 `message/assistant` 已落地而 `turn/completed` 尚未到达的短窗口里闪一下指示器。
 - 设置「常规」页新增「流式输出」开关；`vite dev` 的 mock transport 也按契约
   分块发 delta，保证纯前端可演示。
 
