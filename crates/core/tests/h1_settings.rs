@@ -45,6 +45,7 @@ fn valid_settings() -> Settings {
         max_steps_per_turn: 8,
         system_prompt: "You are a test assistant.".to_owned(),
         memory_policy: witcode_core::memory::MemoryPolicy::default(),
+        streaming_enabled: true,
     }
 }
 

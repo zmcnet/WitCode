@@ -140,6 +140,35 @@ describe('RegularSection', () => {
     })
     expect(onChange).toHaveBeenLastCalledWith({ system_prompt: 'be careful' })
   })
+
+  it('toggles streaming_enabled from the streaming switch', () => {
+    const onChange = vi.fn()
+    function RegularHarness() {
+      const [draft, setDraft] = useState<Settings>(defaultSettings())
+      return (
+        <RegularSection
+          draft={draft}
+          budgetNeedsPricing={false}
+          activeProvider={null}
+          updateSettings={(patch) => {
+            setDraft((current) => ({ ...current, ...patch }))
+            onChange(patch)
+          }}
+        />
+      )
+    }
+    render(<RegularHarness />)
+
+    const toggle = screen.getByLabelText('流式输出') as HTMLInputElement
+    expect(toggle.checked).toBe(true)
+    expect(
+      screen.getByText(/对支持流式的 provider 逐字显示回复/),
+    ).toBeTruthy()
+
+    fireEvent.click(toggle)
+    expect(onChange).toHaveBeenLastCalledWith({ streaming_enabled: false })
+    expect(toggle.checked).toBe(false)
+  })
 })
 
 describe('AppearanceSection', () => {

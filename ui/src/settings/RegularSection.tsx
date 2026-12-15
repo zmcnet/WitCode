@@ -93,6 +93,23 @@ export function RegularSection({
               </div>
             </div>
 
+            <div className="settings-field">
+              <label className="settings-check" htmlFor="settings-streaming">
+                <input
+                  id="settings-streaming"
+                  type="checkbox"
+                  checked={draft.streaming_enabled}
+                  onChange={(event) =>
+                    updateSettings({ streaming_enabled: event.target.checked })
+                  }
+                />
+                <span>流式输出</span>
+              </label>
+              <span className="settings-hint">
+                对支持流式的 provider 逐字显示回复；关闭后等待完整回复。
+              </span>
+            </div>
+
             {budgetNeedsPricing && activeProvider !== null && (
               <p className="settings-warning" role="status">
                 未配置单价，USD 预算不会生效。请在 active provider（

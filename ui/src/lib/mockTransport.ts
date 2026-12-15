@@ -22,6 +22,9 @@ const MOCK_WORKSPACE = 'mock-workspace'
 const DEMO_DELAY_MS = 8_000
 const ECHO_DELAY_MS = 600
 const TITLE_MAX_CHARS = 60
+/** Chunk pacing for the mock stream (real host throttles at ~25ms/32 chars). */
+const STREAM_CHUNK_INTERVAL_MS = 45
+const STREAM_CHUNK_CHARS = 8
 
 interface MockSession {
   id: string
@@ -39,6 +42,8 @@ interface MockSession {
   demoTimer: number | null
   demoStep: number
   messageCounter: number
+  streamTimer: number | null
+  streamTurnId: string | null
 }
 
 function emptyUsage(): SessionUsage {
@@ -65,11 +70,25 @@ function updateCost(session: MockSession): void {
     (usage.inputTokens * 3 + usage.outputTokens * 15) / 1_000_000
 }
 
-export function createMockTransport(options: { echoDelayMs?: number } = {}): ProjectionTransport {
+export interface MockTransportOptions {
+  echoDelayMs?: number
+  /** Chunk interval for the mock streaming demo; 0 disables streaming. */
+  streamIntervalMs?: number
+}
+
+export function createMockTransport(
+  options: MockTransportOptions = {},
+): ProjectionTransport {
   const echoDelayMs = options.echoDelayMs ?? ECHO_DELAY_MS
+  const streamIntervalMs = options.streamIntervalMs ?? STREAM_CHUNK_INTERVAL_MS
   const sessions = new Map<string, MockSession>()
+  const streamListeners = new Set<{
+    onDelta: (payload: unknown) => void
+    onEnd: (payload: unknown) => void
+  }>()
   let nextSessionNumber = 2
   let nextOrder = 1
+  let nextTurnNumber = 1
 
   function createSession(id: string): MockSession {
     const now = Date.now()
@@ -89,6 +108,8 @@ export function createMockTransport(options: { echoDelayMs?: number } = {}): Pro
       demoTimer: null,
       demoStep: 0,
       messageCounter: 0,
+      streamTimer: null,
+      streamTurnId: null,
     }
     nextOrder += 1
     sessions.set(id, session)
@@ -173,13 +194,84 @@ export function createMockTransport(options: { echoDelayMs?: number } = {}): Pro
     })
   }
 
-  function scheduleEcho(session: MockSession, text: string): void {
-    if (session.echoTimer !== null) window.clearTimeout(session.echoTimer)
-    session.echoTimer = window.setTimeout(() => {
+  /** Mirrors the host echo text so the stream tail and final message agree. */
+  function replyText(text: string): string {
+    const preview = text.length > 200 ? `${text.slice(0, 200)}…` : text
+    return `Mock 回复（仅演示）：已通过 send_message intent 收到「${preview}」。真实回复将由 Rust 投影为 delta。`
+  }
+
+  function broadcastStream(
+    emit: (listener: {
+      onDelta: (payload: unknown) => void
+      onEnd: (payload: unknown) => void
+    }) => void,
+  ): void {
+    for (const listener of [...streamListeners]) emit(listener)
+  }
+
+  function stopStream(session: MockSession): void {
+    if (session.streamTimer !== null) {
+      window.clearTimeout(session.streamTimer)
+      session.streamTimer = null
+    }
+    session.streamTurnId = null
+  }
+
+  /**
+   * Emits the mock reply as stream deltas (contract payloads), then lets the
+   * scheduled echo append the authoritative assistant message. The tail is
+   * cleared by the manager when that message lands in the projection.
+   */
+  function scheduleStream(
+    session: MockSession,
+    text: string,
+    turnId: string,
+    onComplete?: () => void,
+  ): void {
+    if (streamIntervalMs <= 0 || streamListeners.size === 0) return
+    stopStream(session)
+    const reply = replyText(text)
+    const chunks: string[] = []
+    for (let offset = 0; offset < reply.length; offset += STREAM_CHUNK_CHARS) {
+      chunks.push(reply.slice(offset, offset + STREAM_CHUNK_CHARS))
+    }
+    session.streamTurnId = turnId
+    let index = 0
+    const tick = (): void => {
+      session.streamTimer = null
+      if (session.status !== 'running' || session.streamTurnId !== turnId) {
+        session.streamTurnId = null
+        return
+      }
+      const chunk = chunks[index]
+      index += 1
+      if (chunk === undefined) {
+        session.streamTurnId = null
+        broadcastStream((listener) =>
+          listener.onEnd({ sessionId: session.id, turnId, reason: 'completed' }),
+        )
+        onComplete?.()
+        return
+      }
+      broadcastStream((listener) =>
+        listener.onDelta({
+          sessionId: session.id,
+          turnId,
+          step: 1,
+          textDelta: chunk,
+        }),
+      )
+      session.streamTimer = window.setTimeout(tick, streamIntervalMs)
+    }
+    session.streamTimer = window.setTimeout(tick, streamIntervalMs)
+  }
+
+  function scheduleEcho(session: MockSession, text: string): () => void {
+    const flush = (): void => {
       session.echoTimer = null
+      stopStream(session)
       if (session.status !== 'running') return
-      const preview = text.length > 200 ? `${text.slice(0, 200)}…` : text
-      const reply = `Mock 回复（仅演示）：已通过 send_message intent 收到「${preview}」。真实回复将由 Rust 投影为 delta。`
+      const reply = replyText(text)
       session.usage.outputTokens += estimateTokens(reply)
       session.usage.steps += 1
       updateCost(session)
@@ -188,7 +280,18 @@ export function createMockTransport(options: { echoDelayMs?: number } = {}): Pro
         { id: nextMessageId(session), role: 'assistant', content: reply },
         'idle',
       )
+    }
+    if (session.echoTimer !== null) window.clearTimeout(session.echoTimer)
+    session.echoTimer = window.setTimeout(() => {
+      session.echoTimer = null
+      flush()
     }, echoDelayMs)
+    return () => {
+      if (session.echoTimer === null) return
+      window.clearTimeout(session.echoTimer)
+      session.echoTimer = null
+      flush()
+    }
   }
 
   const demoSteps: Array<(session: MockSession) => void> = [
@@ -327,14 +430,24 @@ export function createMockTransport(options: { echoDelayMs?: number } = {}): Pro
             session.lastSeq += 1
             session.status = 'running'
           })
-          scheduleEcho(session, intent.text)
+          const turnId = `mock-turn-${nextTurnNumber}`
+          nextTurnNumber += 1
+          const flushEcho = scheduleEcho(session, intent.text)
+          scheduleStream(session, intent.text, turnId, flushEcho)
           return
         }
         case 'cancel_run': {
           if (session.status !== 'running') return
+          const turnId = session.streamTurnId
+          stopStream(session)
           if (session.echoTimer !== null) {
             window.clearTimeout(session.echoTimer)
             session.echoTimer = null
+          }
+          if (turnId !== null) {
+            broadcastStream((listener) =>
+              listener.onEnd({ sessionId: session.id, turnId, reason: 'cancelled' }),
+            )
           }
           applyChange(session, () => {
             session.status = 'idle'
@@ -361,5 +474,14 @@ export function createMockTransport(options: { echoDelayMs?: number } = {}): Pro
         .map(summaryOf),
 
     fetchUsage: async (sessionId) => ({ ...requireSession(sessionId).usage }),
+
+    // Browser demo of the real host channel: same event payload shapes.
+    subscribeStream: async (onDelta, onEnd) => {
+      const listener = { onDelta, onEnd }
+      streamListeners.add(listener)
+      return () => {
+        streamListeners.delete(listener)
+      }
+    },
   }
 }

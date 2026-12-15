@@ -20,6 +20,7 @@ mod error;
 mod log;
 pub mod memory;
 pub mod partner;
+pub mod stream;
 
 pub use config::EngineConfig;
 pub use engine::{Engine, TurnOutcome, TurnTermination};
@@ -32,6 +33,7 @@ pub use memory::{
 pub use partner::{
     builtin_partner_profiles, builtin_partner_registry, profile_digest, LlmPartnerCaller,
 };
+pub use stream::StreamSink;
 
 #[cfg(test)]
 mod tests;

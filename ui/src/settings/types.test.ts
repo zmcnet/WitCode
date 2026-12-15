@@ -75,6 +75,20 @@ describe('settings normalization', () => {
     expect(flat.settings.active_provider).toBe('flat')
   })
 
+  it('defaults streaming_enabled to true and reads booleans', () => {
+    expect(normalizeSettings({}).streaming_enabled).toBe(true)
+    expect(normalizeSettings({ streaming_enabled: false }).streaming_enabled).toBe(
+      false,
+    )
+    expect(normalizeSettings({ streaming_enabled: true }).streaming_enabled).toBe(
+      true,
+    )
+    // Non-booleans fall back to the safe default (streaming stays on).
+    expect(
+      normalizeSettings({ streaming_enabled: 'no' }).streaming_enabled,
+    ).toBe(true)
+  })
+
   it('normalizes the optional embedding model from snake/camel case', () => {
     const snake = normalizeSettings({
       providers: [{ id: 'p1', embedding_model: ' text-embedding-3-small ' }],

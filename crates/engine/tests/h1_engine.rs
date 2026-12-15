@@ -429,6 +429,7 @@ fn build_engine(
         max_steps,
         sandbox: None,
         memory: None,
+        stream_sink: None,
     };
     Engine::new(config).expect("engine builds")
 }

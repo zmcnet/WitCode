@@ -47,6 +47,11 @@ export interface Settings {
   workspace_root: string | null
   session_budget_usd: number | null
   max_steps_per_turn: number
+  /**
+   * P20 streaming output. The Rust core owns the persisted default (on); the
+   * panel treats a missing/non-boolean value as on so older cores still stream.
+   */
+  streaming_enabled: boolean
   system_prompt: string
   /**
    * P14 memory policy (SPEC §10.7). C must add the same field to the Rust
@@ -259,6 +264,7 @@ export function defaultSettings(): Settings {
     workspace_root: null,
     session_budget_usd: null,
     max_steps_per_turn: DEFAULT_MAX_STEPS,
+    streaming_enabled: true,
     system_prompt: '',
     memory_policy: defaultMemoryPolicy(),
   }
@@ -309,6 +315,10 @@ export function normalizeSettings(value: unknown): Settings {
       64,
       asPositiveInteger(value.max_steps_per_turn, DEFAULT_MAX_STEPS),
     ),
+    streaming_enabled:
+      typeof value.streaming_enabled === 'boolean'
+        ? value.streaming_enabled
+        : true,
     system_prompt: asString(value.system_prompt),
     memory_policy: normalizeMemoryPolicy(
       value.memory_policy ?? value.memoryPolicy,

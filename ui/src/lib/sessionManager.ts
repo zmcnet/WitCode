@@ -19,6 +19,12 @@ import {
   type UserIntent,
 } from './projection'
 import { SESSION_STORAGE_KEY, readStoredSessionId } from './sessionOpen'
+import {
+  applyDelta,
+  normalizeStreamDelta,
+  normalizeStreamEnd,
+  type StreamingTail,
+} from './stream'
 import { createProjectionTransport } from './tauri'
 import { formatError, type ProjectionTransport, type TransportMode } from './transport'
 
@@ -49,6 +55,12 @@ export interface SessionManagerState {
   /** True while opening/subscribing a session; composer stays disabled. */
   switching: boolean
   canSend: boolean
+  /**
+   * Display-only assistant tail from the host stream channel (decision 0022).
+   * Never persisted; cleared as soon as the projection, status, session or
+   * stream-end makes it stale.
+   */
+  streaming: StreamingTail | null
 }
 
 export interface SessionManager {
@@ -64,6 +76,10 @@ export interface SessionManager {
   cancelRun: () => Promise<void>
   resync: () => Promise<void>
   clearError: () => void
+  /** Applies one raw `witcode://stream-delta` payload (invalid ones are ignored). */
+  applyStreamDelta: (payload: unknown) => void
+  /** Applies one raw `witcode://stream-end` payload (invalid ones are ignored). */
+  applyStreamEnd: (payload: unknown) => void
 }
 
 export interface SessionManagerOptions {
@@ -126,6 +142,7 @@ function initialState(mode: TransportMode): SessionManagerState {
     usage: null,
     switching: false,
     canSend: false,
+    streaming: null,
   }
 }
 
@@ -142,6 +159,12 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
   let client: ProjectionClient | null = null
   let detachView: (() => void) | null = null
   let detachSubscription: (() => void) | null = null
+  let detachStream: (() => void) | null = null
+  /**
+   * Assistant-message count when the current tail started. When the projection
+   * grows past it, the authoritative message has landed and the tail is stale.
+   */
+  let streamBaseline: number | null = null
   let refreshSeq = 0
   let usageSeq = 0
   let syncing = false
@@ -159,13 +182,30 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
     for (const listener of [...listeners]) listener(state)
   }
 
+  /** Drops the streaming tail without touching the projection or the network. */
+  function clearStreaming(): boolean {
+    streamBaseline = null
+    if (state.streaming === null) return false
+    emit({ streaming: null })
+    return true
+  }
+
+  function assistantCount(view: ProjectionView): number {
+    const messages = view.state?.messages ?? []
+    return messages.filter((message) => message.role === 'assistant').length
+  }
+
   function detachCurrent(): void {
     detachView?.()
     detachView = null
     const detach = detachSubscription
     detachSubscription = null
     detach?.()
+    const detachStreamFn = detachStream
+    detachStream = null
+    detachStreamFn?.()
     client = null
+    clearStreaming()
   }
 
   function openNewSession(): Promise<unknown> {
@@ -186,6 +226,8 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
     if (syncing) return
     syncing = true
     const token = lifecycle
+    // A resync may have lost stream frames; drop the tail before refetching.
+    clearStreaming()
     emit({ connection: 'resyncing' })
     try {
       const snapshot = await transport.fetchSnapshot(sessionId)
@@ -217,6 +259,18 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
       state.connection === 'resyncing'
     ) {
       patch.connection = 'connected'
+    }
+
+    // The stream tail is display-only; drop it as soon as the projection or the
+    // session status makes it stale (decision 0022). Clearing never fetches.
+    if (
+      state.streaming !== null &&
+      (view.status === 'resync_required' ||
+        nextSessionStatus !== 'running' ||
+        (streamBaseline !== null && assistantCount(view) > streamBaseline))
+    ) {
+      streamBaseline = null
+      patch.streaming = null
     }
 
     emit(patch)
@@ -272,6 +326,7 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
       connection: 'connecting',
       error: null,
       usage: null,
+      streaming: null,
     })
 
     const activeClient = createProjectionClient()
@@ -299,6 +354,23 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
 
       detachSubscription = detach
       detachView = activeClient.subscribe(publishView)
+      // Stream events are host-global; the manager filters by active session.
+      if (typeof transport.subscribeStream === 'function') {
+        try {
+          const detachStreamFn = await transport.subscribeStream(
+            applyStreamDelta,
+            applyStreamEnd,
+          )
+          if (token !== lifecycle || client !== activeClient) {
+            detachStreamFn()
+          } else {
+            detachStream = detachStreamFn
+          }
+        } catch {
+          // Streaming is a display enhancement: without it the projection still
+          // renders the final assistant message.
+        }
+      }
       if (sessionId === null) lastCreatedId = actualId
       writeStoredActiveSessionId(storage, actualId)
       emit({
@@ -439,6 +511,33 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
     if (state.error !== null) emit({ error: null })
   }
 
+  function applyStreamDelta(payload: unknown): void {
+    const delta = normalizeStreamDelta(payload)
+    if (delta === null) return
+    if (state.activeId === null || delta.sessionId !== state.activeId) return
+    // Each new tail (first delta, or a new turn/step) snapshots the projected
+    // assistant count so the rule "message landed -> clear" compares against
+    // the moment this tail actually started.
+    const current = state.streaming
+    if (
+      current === null ||
+      current.turnId !== delta.turnId ||
+      current.step !== delta.step
+    ) {
+      streamBaseline = assistantCount(state.view)
+    }
+    const streaming = applyDelta(current, delta)
+    emit({ streaming })
+  }
+
+  function applyStreamEnd(payload: unknown): void {
+    const end = normalizeStreamEnd(payload)
+    if (end === null) return
+    if (state.activeId === null || end.sessionId !== state.activeId) return
+    if (state.streaming !== null && state.streaming.turnId !== end.turnId) return
+    clearStreaming()
+  }
+
   return {
     getState: () => state,
     subscribe: (listener) => {
@@ -457,6 +556,8 @@ export function createSessionManager(options: SessionManagerOptions): SessionMan
     cancelRun,
     resync,
     clearError,
+    applyStreamDelta,
+    applyStreamEnd,
   }
 }
 

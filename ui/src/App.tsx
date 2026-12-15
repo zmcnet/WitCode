@@ -57,6 +57,7 @@ export default function App() {
     usage,
     switching,
     canSend,
+    streaming,
     mode,
     selectSession,
     createSession,
@@ -416,6 +417,7 @@ export default function App() {
               onSend={handleSend}
               onCancel={handleCancel}
               onApproval={handleApprovalIntent}
+              streaming={streaming}
             />
           ) : (
             <div className="session-placeholder" role="status">

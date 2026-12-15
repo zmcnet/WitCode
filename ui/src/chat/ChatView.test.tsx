@@ -21,6 +21,7 @@ function baseProps(overrides: Partial<Parameters<typeof ChatView>[0]> = {}) {
     onSend: vi.fn(),
     onCancel: vi.fn(),
     onApproval: vi.fn(),
+    streaming: null,
     ...overrides,
   }
 }
@@ -263,6 +264,97 @@ describe('ChatView — tool cards and summary', () => {
     rerender(<ChatView {...props} status="idle" running={false} />)
     expect(container.querySelector('.chat-tool-card-interrupted')).toBeTruthy()
     expect(screen.getByText('中断')).toBeTruthy()
+  })
+})
+
+describe('ChatView — live stream tail', () => {
+  const liveMessages: ProjectedMessage[] = [
+    { id: 'u1', role: 'user', content: '讲个故事' },
+  ]
+
+  it('renders the streaming tail with reveal and hides the working dots', () => {
+    const streaming = {
+      turnId: 'turn-1',
+      step: 1,
+      text: '逐词出现的回复',
+      toolCalls: [],
+    }
+    const { container } = render(
+      <ChatView
+        {...baseProps({
+          messages: liveMessages,
+          status: 'running',
+          running: true,
+          streaming,
+        })}
+      />,
+    )
+
+    const tail = container.querySelector('.chat-message-streaming')
+    expect(tail).toBeTruthy()
+    expect(tail?.getAttribute('data-streaming')).toBe('true')
+    expect(tail?.getAttribute('data-turn-id')).toBe('turn-1')
+    expect(tail?.textContent).toContain('逐词出现的回复')
+    expect(tail?.querySelector('[data-chat-reveal="new"]')).toBeTruthy()
+    expect(container.querySelector('.chat-working')).toBeNull()
+  })
+
+  it('renders nothing without a tail and keeps the working dots', () => {
+    const { container } = render(
+      <ChatView
+        {...baseProps({
+          messages: liveMessages,
+          status: 'running',
+          running: true,
+        })}
+      />,
+    )
+
+    expect(container.querySelector('.chat-message-streaming')).toBeNull()
+    expect(container.querySelector('.chat-working')).toBeTruthy()
+  })
+
+  it('keeps the working dots while the tail has no text yet', () => {
+    const streaming = { turnId: 'turn-1', step: 1, text: '', toolCalls: [] }
+    const { container } = render(
+      <ChatView
+        {...baseProps({
+          messages: liveMessages,
+          status: 'running',
+          running: true,
+          streaming,
+        })}
+      />,
+    )
+
+    expect(container.querySelector('.chat-message-streaming')).toBeNull()
+    expect(container.querySelector('.chat-working')).toBeTruthy()
+  })
+
+  it('shows a truncated line for tool arguments being generated', () => {
+    const args = `{"path":"${'a'.repeat(300)}"}`
+    const streaming = {
+      turnId: 'turn-1',
+      step: 1,
+      text: '',
+      toolCalls: [{ index: 0, name: 'fs.read', args }],
+    }
+    const { container } = render(
+      <ChatView
+        {...baseProps({
+          messages: liveMessages,
+          status: 'running',
+          running: true,
+          streaming,
+        })}
+      />,
+    )
+
+    const line = container.querySelector('.chat-stream-tool')
+    expect(line?.textContent).toContain('正在生成工具调用')
+    expect(line?.textContent).toContain('fs.read')
+    expect(line?.textContent?.length).toBeLessThan(args.length)
+    expect(line?.textContent).toContain('…')
   })
 })
 

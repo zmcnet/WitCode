@@ -6,9 +6,11 @@
  * the UI remains renderable and demonstrable.
  */
 import { Channel, invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import type { SessionSummary, SessionUsage } from '../app-shell/types'
 import { createMockTransport } from './mockTransport'
 import type { UserIntent } from './projection'
+import { STREAM_DELTA_EVENT, STREAM_END_EVENT } from './stream'
 import {
   normalizeSessionList,
   normalizeSessionUsage,
@@ -53,6 +55,28 @@ function createTauriTransport(): ProjectionTransport {
 
     fetchUsage: async (sessionId): Promise<SessionUsage> =>
       normalizeSessionUsage(await invoke<unknown>('session_usage', { sessionId })),
+
+    // Streaming deltas are emitted by the host on independent events (no new
+    // Tauri command, so the ACL stays unchanged).
+    subscribeStream: async (onDelta, onEnd) => {
+      const unlistenDelta = await listen<unknown>(STREAM_DELTA_EVENT, (event) => {
+        onDelta(event.payload)
+      })
+      let unlistenEnd: (() => void) | null = null
+      try {
+        unlistenEnd = await listen<unknown>(STREAM_END_EVENT, (event) => {
+          onEnd(event.payload)
+        })
+      } catch (err) {
+        unlistenDelta()
+        throw err
+      }
+      return () => {
+        unlistenDelta()
+        unlistenEnd?.()
+        unlistenEnd = null
+      }
+    },
   }
 }
 

@@ -8,6 +8,7 @@ import {
 import { IconArrowDown, IconSpark } from '../components/icons'
 import { usePrefersReducedMotion } from '../components/usePrefersReducedMotion'
 import { Composer } from './Composer'
+import { MarkdownText } from './markdown'
 import { TurnGroup } from './TurnGroup'
 import { TurnNavigator } from './TurnNavigator'
 import { buildTurns } from './turns'
@@ -83,6 +84,7 @@ export function ChatView({
   onSend,
   onCancel,
   onApproval,
+  streaming,
 }: ChatViewProps) {
   // The draft is tagged with its session so switching sessions shows an empty
   // composer without a setState-in-effect round trip. Switching back is not
@@ -144,6 +146,19 @@ export function ChatView({
     [visibleMessages, results, isRunning],
   )
 
+  const streamText = streaming?.text ?? ''
+  const hasStreamText = streamText.length > 0
+  // Only show the newest non-empty tool arguments; older partial fragments add
+  // noise without information.
+  const streamTool = useMemo(() => {
+    if (!streaming) return null
+    for (let index = streaming.toolCalls.length - 1; index >= 0; index -= 1) {
+      const call = streaming.toolCalls[index]
+      if (call !== undefined && call.args.length > 0) return call
+    }
+    return null
+  }, [streaming])
+
   const scrollToBottom = useCallback((behavior: ScrollBehavior) => {
     const element = scrollRef.current
     if (!element) return
@@ -199,7 +214,7 @@ export function ChatView({
       element.scrollTop = element.scrollHeight
     }
     updateActiveTurn()
-  }, [visibleMessages, approvals.length, updateActiveTurn])
+  }, [visibleMessages, approvals.length, streaming?.text, updateActiveTurn])
 
   // A growing composer (or window resize) changes the viewport height without a
   // message delta; keep the anchored bottom instead of hiding the last reply.
@@ -364,13 +379,37 @@ export function ChatView({
               />
             ))}
 
+            {streaming !== null && hasStreamText && (
+              <div
+                className="chat-message chat-message-assistant chat-message-streaming"
+                data-streaming="true"
+                data-turn-id={streaming.turnId}
+              >
+                <MarkdownText text={streamText} reveal />
+              </div>
+            )}
+
+            {streamTool !== null && (
+              <p className="chat-stream-tool" role="status" aria-live="polite">
+                <span className="chat-stream-tool-label">正在生成工具调用：</span>
+                <code className="chat-stream-tool-name">
+                  {streamTool.name ?? 'tool'}
+                </code>{' '}
+                <span className="chat-stream-tool-args">
+                  {streamTool.args.length > 200
+                    ? `${streamTool.args.slice(0, 200)}…`
+                    : streamTool.args}
+                </span>
+              </p>
+            )}
+
             {visibleMessages.length === 0 && approvals.length === 0 && (
               <p className="chat-empty-line">
                 {isRunning ? '正在运行，等待工具结果…' : '暂无消息。'}
               </p>
             )}
 
-            {isRunning && (
+            {isRunning && !hasStreamText && (
               <div className="chat-working" role="status" aria-live="polite">
                 <span className="chat-working-dots" aria-hidden="true">
                   <span />

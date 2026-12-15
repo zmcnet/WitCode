@@ -12,6 +12,7 @@ import type {
   RecoveryNotice,
   SessionStatus,
 } from '../lib/projection'
+import type { StreamingTail } from '../lib/stream'
 
 /** One row in the session sidebar; mirrors the host `session_list` payload. */
 export interface SessionSummary {
@@ -118,6 +119,8 @@ export interface ChatViewProps {
   onSend: (text: string) => void
   onCancel: () => void
   onApproval: (intent: ApprovalDecisionIntent) => void
+  /** Display-only stream tail (decision 0022); null when nothing streams. */
+  streaming: StreamingTail | null
 }
 
 /** Props C's `SidePanel` must accept (decision 0015 §4). */

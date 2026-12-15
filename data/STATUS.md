@@ -1,7 +1,7 @@
 # WitCode 状态
 
-- 当前阶段：P19（UI 对齐：ZCode 桌面端 + dsh Web 只读端）
-- 阶段状态：完成（P19 ACCEPTANCE PASSED）
+- 当前阶段：P20（S1 流式输出，decision 0022）
+- 阶段状态：完成（P20 ACCEPTANCE PASSED）
 - 已完成：
   - P1 工程基线：Cargo workspace、Tauri 2 壳、React/Vite/TS、CI、justfile、验收脚本
   - P2 事件与日志：29 kind/五模式总线、事件文件真源 + JSONL + SQLite WAL、replay/deriveMessages、崩溃测试
@@ -114,6 +114,12 @@
     - 对话：turn 分组、流式逐词淡入、工具汇总/进度/展开、turn navigator、回到底部、Composer 工具栏
     - 面板/设置：7 图标 tab、卡片节奏、设置全屏分栏；共享 design tokens/motion/primitives/icons
     - dsh Web：`ui/web.html` + `ui/src/web/**` 三栏只读客户端（280/748/360），token/只读、无输入/执行；`core/web` 托管 Vite 产物 + 旧 HTML 回退
+  - P20（S1 流式输出，decision 0022，路线 B：非持久流式通道 + 最终消息落日志）：
+    - 引擎：`witcode_engine::StreamSink`（`on_text_delta`/`on_tool_args_delta`/`on_stream_end`）+ `EngineConfig.stream_sink`；仅当 `capabilities.streaming && sink.is_some()` 走 `adapter.stream()`，文本按 ≥32 字符或 ≥25ms 节流、工具分片透传并由 `ToolCallAccumulator` 汇总、`Usage`/`Done`/`Error` 处理、`NotImplemented` 握手回退 `complete()`；每个流式 step 恰一次 `on_stream_end`（completed/cancelled/error），最终 `message/assistant` 仍只写一次，delta 不进日志/投影/SQLite/JSONL；非流式路径逐字节不变
+    - 取消即时响应：阻塞迭代器交给 pump 线程经 `mpsc` 转发，turn 线程 `recv_timeout(25ms)` 轮询取消标志，取消后立即返回 `turn/aborted{reason:"user"}` 且不 join worker
+    - 宿主：`StreamBridge`/`HostStreamSink` 通过 `emit` 发 `witcode://stream-delta`、`witcode://stream-end`（不新增 Tauri 命令、ACL 不变）；`settings.streaming_enabled`（默认 true）决定是否挂 sink
+    - UI：`ui/src/lib/stream.ts` 严格 normalize + 尾巴累积；`sessionManager.streaming` 仅内存态，stream-end / 投影 assistant 消息增长 / 状态离开 running / 切换会话 / resync 时清空；`ChatView` 在 turns 后渲染 `.chat-message-streaming` 尾巴与 `.chat-stream-tool` 参数提示（reduced-motion 关闭光标动画）；设置「常规」页新增「流式输出」开关；`vite dev` mock 分块发 delta 且支持取消
+    - 测试：`crates/engine/tests/p20_stream.rs` 11 用例（顺序拼接、工具分片重组与审批、阻塞取消 <2s 返回、流内/握手错误脱敏、非流式/无 sink 回退、每 step 恰一次 end）；`p20_stream_adapter.rs` 2 用例（真实 `OpenAiCompatibleAdapter` + 本地 std TCP SSE mock：校验 `"stream": true`、delta 拼接、工具分片、provider usage、单条 assistant）；UI `stream.test.ts` + sessionManager/ChatView/settings/mock 扩展（37 文件 363 用例）
 - 验收结果（主代理独立执行）：
   - P1：`just check`、`just accept`、`just dev` 全绿
   - P2：`bash data/acceptance/P2/accept.sh` → `P2 ACCEPTANCE PASSED`（含修复后 126 lib + 6 crash + 7 replay + 2 store replay）
@@ -157,6 +163,9 @@
     - core 669、p18_core 5、p18_runtime 7、p18_embedding 7、llm 105、engine 43、src-tauri 97、UI 244 tests + build/lint、p4_acl 3、H1–P17 回归
   - P19：`MSYS_NO_PATHCONV=1 bash data/acceptance/P19/accept.sh` → **`P19 ACCEPTANCE PASSED`**
     - UI 35 文件 313 tests + typecheck/build/lint、workspace/P18 回归、core/web 真实 Vite 托管、src-tauri 97、p4_acl 3；含 Web `web.html` 资产检查
+  - P20：`MSYS_NO_PATHCONV=1 bash data/acceptance/P20/accept.sh` → **`P20 ACCEPTANCE PASSED`**
+    - fmt/clippy/workspace 全绿；p20_stream 11 passed、p20_stream_adapter 2 passed；P19 core/web 回归与 UI 合同守卫通过；UI 37 文件 363 tests + typecheck/build/lint；src-tauri 97（serial）；p4_acl 3
+    - NSIS 打包：见文末「P20 打包验证」
   - H1 手工端到端（`just dev` + 本地 mock OpenAI provider，数据目录 `tmp/h1/manual/data`）：
     - 设置面板新增 provider（OpenAI 兼容、base_url 127.0.0.1:18080、mock-model、单价 input 1/output 2 USD/Mtok）→ 保存成功
     - 初始化主密码并解锁密钥库 → 写入 API key 显示“已配置（不回显）”；`secrets.enc.json` 中无明文 key
@@ -214,6 +223,13 @@
   - `projection_open` 依赖 UI 的 localStorage session id；清除后新建会话
   - `crates/tools/tests/p7_shell.rs::timeout_returns_without_killing_the_session` 在机器长时间挂起后偶发超时（曾报 elapsed 6576s）；隔离重跑 3.86s 通过、完整 acceptance 干净通过，属环境级 flake，CI 需注意休眠/挂起场景
   - Gitea Actions runner 未确认；TypeScript 锁 6.0.3
+  - P20（S1 流式）残余：
+    - 流式取消在模型流消费阶段 ≤25ms 生效；握手阶段（发送请求/等待响应头）仍在 turn 线程中，受 `stream_idle_timeout` 约束
+    - 取消后底层 provider 连接可能直到下一事件或 `stream_idle_timeout` 才真正关闭（pump 线程随后退出），但 turn 与 UI 已立即回 idle
+    - `on_stream_end` 只发 `completed|cancelled|error`；预算/审批 abort/步数上限等终止发生在模型流正常结束之后，UI 由投影状态与 `message/assistant` 清理尾巴
+    - 真实 provider 的逐词联调未在代理内完成（本机密钥库主密码不可用）；离线已用真实 `OpenAiCompatibleAdapter` + 本地 SSE mock 覆盖，Anthropic 流由 `h1_anthropic` 适配器测试覆盖；仍需人工在 Tauri 中配真实 provider 验收一次
+    - `vite dev` mock 的流式为演示模拟；产品验收以 Tauri 为准
+    - 本 worktree 通过目录联接复用主仓库 `ui/node_modules`（未入库）；干净环境需先 `npm --prefix ui install`
 - 修复执行（2026-12-12，基于 `data/TECH-DEBT-REGISTER.md`）：
   - 静态修复已完成：`ui/src/settings/settings.css` 补 760px 断点；`AGENTS.md`/`README.md`/`ui/README.md` 文档漂移清理；`justfile` 的 `accept` 指向 P19；`src-tauri/tauri.conf.json` 配置 Web dist resources；GitHub/Gitea CI 增加 build job 与 artifacts；根/UI package 元数据增加 Node engines；`crates/core` 清理 P1 placeholder 过期注释。
   - 前端验证已实测通过（经 Node/preview 启动器绕开主会话 shell/hook 故障）：P19 contract `EXIT=0`；Vitest 35 文件/327 测试通过；typecheck、lint、build 均 `EXIT=0`。本机为 pwsh7，故障点是执行工具/hook 解析不到 `pwsh.exe`，不是 PowerShell 5.1 脚本语法问题。
@@ -231,7 +247,12 @@
   - 前端复验：Vitest 36 文件/336 测试、typecheck、lint、build 全部通过；P19 UI 合同检查通过。
   - P19 阶段复验（2026-12-13）：`P19 ACCEPTANCE PASSED`（EXIT=0，含 workspace tests、UI 36/336、src-tauri serial、p4_acl）。
   - 真实 Tauri `mcp_install` / `mcp_confirm` 链路尚未人工点击验收；`SettingsPanel` 导航提示已同步安装/确认入口。
+- P20 打包验证（2026-12-15，worktree `s1-streaming-output-7b01ab` 实测）：
+  - `HTTPS_PROXY=http://192.168.20.90:7890 npm run tauri build -- --bundles nsis` 退出码 0；release 编译 1m48s。
+  - 产物：`src-tauri/target/release/bundle/nsis/WitCode_0.1.0_x64-setup.exe`，6,105,598 字节（5.82 MiB），SHA-256 `F4C7168984D7AD1E3F1B0D24E3CC914B9CEF2E96E6C02C06272B168B67D75FED`。
+  - 未做人工点击验收（真实 provider 逐词显示/中途取消需在 Tauri 窗口内由用户确认）。
 - 下一步：
-  1. 在安装包内实测 Web 分享页是否加载真实 `web.html`（TD-DELIVERY-004 打包态仍待验证）。
-  2. 在有 runner 的 CI 上实跑 `--bundles nsis,msi` 与 artifact 上传。
-- 最后更新：2026-12-13（MCP 设置入口完成并通过前端门禁；P19 阶段验收通过；Windows NSIS 打包经代理实测通过）
+  1. 人工在 Tauri 窗口中用真实 provider 验收 S1：发长回复观察逐词出现与工具参数生成提示 → 中途取消 → 状态回 idle 且最终消息不重复；同时试一次设置「常规」页关闭「流式输出」后回退为整段回复。
+  2. 在安装包内实测 Web 分享页是否加载真实 `web.html`（TD-DELIVERY-004 打包态仍待验证）。
+  3. 在有 runner 的 CI 上实跑 `--bundles nsis,msi` 与 artifact 上传。
+- 最后更新：2026-12-15（P20/S1 流式输出完成：P20 验收通过、NSIS 打包通过；待真实 provider 人工验收）

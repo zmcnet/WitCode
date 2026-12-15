@@ -44,4 +44,4 @@ build:
     npm run tauri build
 
 accept:
-    bash data/acceptance/P19/accept.sh
+    bash data/acceptance/P20/accept.sh

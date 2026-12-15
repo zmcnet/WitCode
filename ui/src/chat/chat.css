@@ -226,6 +226,69 @@
   }
 }
 
+/* Live stream tail (decision 0022) ---------------------------------------- */
+
+/* The tail is a bubble-less assistant row like the projected ones; only the
+   trailing caret marks it as in flight, so text does not shift when the final
+   message replaces it. */
+.chat-message-streaming {
+  position: relative;
+  width: 100%;
+  max-width: 820px;
+  margin-inline: auto;
+}
+
+/* Caret sits at the very end of the newest prose block, not on its own line. */
+.chat-message-streaming .chat-prose > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  border-radius: 1px;
+  background: var(--accent, #7aa2f7);
+  vertical-align: text-bottom;
+  animation: chat-stream-caret 1.05s steps(2, jump-none) infinite;
+}
+
+@keyframes chat-stream-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.chat-stream-tool {
+  width: 100%;
+  max-width: 820px;
+  margin: 2px auto 0;
+  overflow: hidden;
+  color: var(--text-muted, #6d7077);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-stream-tool-label {
+  color: var(--text-muted, #6d7077);
+}
+
+.chat-stream-tool-name {
+  color: var(--text-subtle, #a2a5ab);
+  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
+  font-size: 11px;
+}
+
+.chat-stream-tool-args {
+  color: var(--text-muted, #6d7077);
+  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
+  font-size: 11px;
+}
+
 /* Running indicator ------------------------------------------------------- */
 
 .chat-working {
@@ -1257,7 +1320,8 @@
   .chat-tool-pulse,
   .chat-status-spinner,
   .chat-tool-progress-indeterminate,
-  .chat-turn-nav-bar-running {
+  .chat-turn-nav-bar-running,
+  .chat-message-streaming .chat-prose > :last-child::after {
     animation: none;
   }
 

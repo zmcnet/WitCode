@@ -32,7 +32,7 @@ use witcode_core::settings::{Settings, SettingsStore};
 use witcode_core::web::{ReadOnlyShare, ShareContent, ShareInfo, ShareMessage, ShareStatus};
 use witcode_engine::MemoryRuntime;
 
-use crate::host::{ApprovalBridge, SessionEngineEntry};
+use crate::host::{ApprovalBridge, SessionEngineEntry, StreamBridge};
 use crate::plugin_host::{PluginRuntime, PluginRuntimeWiring};
 use crate::runtime_host::{
     HostRuntimeEvents, RuntimeApprover, RuntimeEventSink, RuntimeHost, UiRuntimeApprover,
@@ -135,6 +135,8 @@ pub struct DesktopState {
     pub(crate) secrets: Arc<Mutex<Option<SecretsSession>>>,
     pub(crate) engines: Arc<Mutex<HashMap<String, SessionEngineEntry>>>,
     pub(crate) approval: Arc<ApprovalBridge>,
+    /// P20 streaming delta/end event bridge (non-persistent display channel).
+    pub(crate) stream: Arc<StreamBridge>,
     /// Long-term memory runtime (P14); shared by every session engine and the
     /// memory commands.
     pub(crate) memory: Arc<MemoryRuntime>,
@@ -186,6 +188,7 @@ impl DesktopState {
             Arc::new(Mutex::new(HashMap::new()));
         let engines = Arc::new(Mutex::new(HashMap::new()));
         let approval = Arc::new(ApprovalBridge::new());
+        let stream = Arc::new(StreamBridge::new());
         let current_session = Arc::new(Mutex::new(None));
         let plugins = Arc::new(
             PluginRuntime::open_with_sink(
@@ -231,6 +234,7 @@ impl DesktopState {
             secrets: Arc::new(Mutex::new(None)),
             engines,
             approval,
+            stream,
             memory: Arc::new(memory),
             memory_embedder_epoch: Arc::new(AtomicU64::new(0)),
             partner_brokers: Arc::new(Mutex::new(HashMap::new())),
@@ -1609,6 +1613,7 @@ mod tests {
             max_steps: 1,
             sandbox: None,
             memory: None,
+            stream_sink: None,
         })
         .expect("test engine builds");
         (Arc::new(engine), entered_rx, release_tx)

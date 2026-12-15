@@ -347,6 +347,7 @@ fn build_engine_with_memory(
         max_steps,
         sandbox: None,
         memory,
+        stream_sink: None,
     })
     .expect("engine")
 }
@@ -750,6 +751,7 @@ fn invalid_configuration_is_rejected() {
         max_steps: 0,
         sandbox: None,
         memory: None,
+        stream_sink: None,
     }) {
         Ok(_) => panic!("max_steps 0 must be rejected"),
         Err(error) => error,
@@ -1320,6 +1322,7 @@ fn memory_write_is_always_asked_and_denied_without_storing() {
         max_steps: 2,
         sandbox: None,
         memory: Some(runtime.clone()),
+        stream_sink: None,
     })
     .expect("engine");
 

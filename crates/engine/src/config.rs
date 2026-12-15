@@ -11,6 +11,7 @@ use witcode_sandbox::ExecutionWorld;
 use witcode_tools::ToolRegistry;
 
 use crate::log::SessionLog;
+use crate::stream::StreamSink;
 
 /// Everything the host must provide before a turn can run.
 ///
@@ -45,4 +46,7 @@ pub struct EngineConfig {
     /// Optional long-term memory runtime (P14). `None` disables recall,
     /// injection and extraction for this engine.
     pub memory: Option<Arc<crate::memory::MemoryRuntime>>,
+    /// Optional streaming sink (P20). `None` keeps every turn on
+    /// `ModelAdapter::complete`, exactly like before streaming existed.
+    pub stream_sink: Option<Arc<dyn StreamSink>>,
 }

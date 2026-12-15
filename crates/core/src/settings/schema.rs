@@ -219,6 +219,9 @@ pub struct Settings {
     /// panel and the settings panel cannot disagree after a restart.
     #[serde(default)]
     pub memory_policy: crate::memory::MemoryPolicy,
+    /// 是否对支持流式的 provider 使用增量输出（P20/S1）。默认开启。
+    #[serde(default = "default_streaming_enabled")]
+    pub streaming_enabled: bool,
 }
 
 impl Default for Settings {
@@ -232,6 +235,7 @@ impl Default for Settings {
             max_steps_per_turn: DEFAULT_MAX_STEPS_PER_TURN,
             system_prompt: DEFAULT_SYSTEM_PROMPT.to_owned(),
             memory_policy: crate::memory::MemoryPolicy::default(),
+            streaming_enabled: default_streaming_enabled(),
         }
     }
 }
@@ -282,6 +286,10 @@ fn default_max_steps_per_turn() -> u32 {
 
 fn default_system_prompt() -> String {
     DEFAULT_SYSTEM_PROMPT.to_owned()
+}
+
+fn default_streaming_enabled() -> bool {
+    true
 }
 
 fn default_currency() -> String {

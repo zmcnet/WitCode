@@ -32,6 +32,17 @@ export interface ProjectionTransport {
   listSessions: () => Promise<SessionSummary[]>
   /** Aggregated usage/cost counters for one session. */
   fetchUsage: (sessionId: string) => Promise<SessionUsage>
+  /**
+   * Optional non-persistent stream channel (decision 0022). Implementations
+   * forward raw `witcode://stream-delta` / `witcode://stream-end` payloads and
+   * resolve with a detach that removes both listeners. Transports without a
+   * stream channel simply omit it; the session manager then renders only the
+   * projection.
+   */
+  subscribeStream?: (
+    onDelta: (payload: unknown) => void,
+    onEnd: (payload: unknown) => void,
+  ) => Promise<() => void>
 }
 
 export function formatError(error: unknown): string {

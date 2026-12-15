@@ -11,8 +11,10 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -37,10 +39,11 @@ use witcode_core::context::{
 };
 use witcode_core::events::Event;
 use witcode_core::session::derive::{derive_messages, ModelMessage};
+use witcode_llm::sse::{ToolCallAccumulator, ToolCallDelta};
 use witcode_llm::usage::compute_cost;
 use witcode_llm::{
-    ChatMessage, ChatRequest, ModelAdapter, Role, ToolCall as LlmToolCall, ToolSchema,
-    Usage as LlmUsage,
+    ChatMessage, ChatRequest, ChatResponse, LlmError, LlmErrorKind, ModelAdapter, Role,
+    StreamEvent, ToolCall as LlmToolCall, ToolSchema, Usage as LlmUsage,
 };
 use witcode_sandbox::ExecutionWorld;
 use witcode_tools::{
@@ -51,6 +54,7 @@ use crate::config::EngineConfig;
 use crate::error::EngineError;
 use crate::log::SessionLog;
 use crate::memory::{workspace_key, ExtractMode, MemoryRuntime};
+use crate::stream::StreamSink;
 
 /// Agent id used for main-agent events, usage records and approval requests.
 pub const MAIN_AGENT_ID: &str = "main";
@@ -74,6 +78,22 @@ pub enum TurnTermination {
     ModelError,
     /// An explicit approval `Abort` decision stopped the turn.
     ToolAbort,
+}
+
+/// Minimum buffered text (in chars) before a streaming delta is flushed.
+const STREAM_FLUSH_CHARS: usize = 32;
+
+/// Maximum time between streaming text flushes.
+const STREAM_FLUSH_INTERVAL: Duration = Duration::from_millis(25);
+
+/// How often the turn thread polls for cancellation while waiting for a
+/// stream event from the provider pump thread.
+const STREAM_CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(25);
+
+/// Outcome of one model call: a response or an observed cancellation.
+enum ModelCall {
+    Response(ChatResponse),
+    Cancelled,
 }
 
 /// Result of one turn.
@@ -114,6 +134,8 @@ pub struct Engine {
     /// cannot price a call, the first turn stops instead of estimating USD 0.
     metering_error: Option<String>,
     memory: Option<Arc<MemoryRuntime>>,
+    /// Non-persistent display channel for `adapter.stream()` deltas (P20).
+    stream_sink: Option<Arc<dyn StreamSink>>,
     sessions: Mutex<HashMap<String, Arc<SessionSlot>>>,
 }
 
@@ -181,6 +203,7 @@ impl Engine {
             tool_schemas,
             metering_error,
             memory: config.memory,
+            stream_sink: config.stream_sink,
             sessions: Mutex::new(HashMap::new()),
         })
     }
@@ -441,8 +464,18 @@ impl Engine {
             request.max_tokens = Some(self.adapter.capabilities().max_output_tokens);
 
             let started = Instant::now();
-            let response = match self.adapter.complete(request) {
-                Ok(response) => response,
+            let response = match self.model_call(session_id, turn_id, step, slot, &request) {
+                Ok(ModelCall::Response(response)) => response,
+                Ok(ModelCall::Cancelled) => {
+                    return self.finish_aborted(
+                        session_id,
+                        turn_id,
+                        "user",
+                        None,
+                        &state,
+                        TurnTermination::Cancelled,
+                    );
+                }
                 Err(error) => {
                     let message = sanitize_error(&error.to_string());
                     self.append_aborted(session_id, turn_id, "model_error", Some(&message))?;
@@ -742,6 +775,217 @@ impl Engine {
             json!({ "turn_id": turn_id, "stop": "max_steps" }),
         )?;
         Ok(state.finish(turn_id, TurnTermination::MaxSteps))
+    }
+
+    /// One model call for `step`.
+    ///
+    /// Uses `adapter.stream()` when both the host attached a [`StreamSink`] and
+    /// the adapter reports streaming support; otherwise the pre-P20
+    /// `complete()` path is used unchanged. Streaming errors are returned as
+    /// [`LlmError`] so the caller keeps the existing `model_error` branch.
+    fn model_call(
+        &self,
+        session_id: &str,
+        turn_id: &str,
+        step: u32,
+        slot: &SessionSlot,
+        request: &ChatRequest,
+    ) -> Result<ModelCall, LlmError> {
+        let Some(sink) = self
+            .stream_sink
+            .as_deref()
+            .filter(|_| self.adapter.capabilities().streaming)
+        else {
+            return self
+                .adapter
+                .complete(request.clone())
+                .map(ModelCall::Response);
+        };
+
+        // Keep a non-streaming clone for the defensive `complete()` fallback.
+        let fallback_request = request.clone();
+        let mut request = request.clone();
+        request.stream = true;
+        let iterator = match self.adapter.stream(request) {
+            Ok(iterator) => iterator,
+            // Defensive: an adapter that advertises streaming but only
+            // implements `complete()` still works, with no sink traffic at all
+            // (nothing was ever streamed, so no `on_stream_end`).
+            Err(error) if error.kind == LlmErrorKind::NotImplemented => {
+                return self
+                    .adapter
+                    .complete(fallback_request)
+                    .map(ModelCall::Response);
+            }
+            Err(error) => {
+                sink.on_stream_end(session_id, turn_id, "error");
+                return Err(error);
+            }
+        };
+
+        self.consume_stream(session_id, turn_id, step, slot, sink, iterator)
+    }
+
+    /// Drains one provider stream into an equivalent [`ChatResponse`].
+    ///
+    /// The blocking provider iterator is pumped on a dedicated
+    /// `witcode-stream` thread over an `mpsc` channel, so the turn thread can
+    /// observe cancellation every [`STREAM_CANCEL_POLL_INTERVAL`] even when
+    /// the provider has not produced another event. Text is flushed to the
+    /// sink when at least [`STREAM_FLUSH_CHARS`] are buffered or
+    /// [`STREAM_FLUSH_INTERVAL`] elapsed; tool fragments pass through directly.
+    /// Cancellation drops the receiver after reporting
+    /// `on_stream_end(..., "cancelled")`; exactly one `on_stream_end` is
+    /// emitted on every exit path.
+    fn consume_stream(
+        &self,
+        session_id: &str,
+        turn_id: &str,
+        step: u32,
+        slot: &SessionSlot,
+        sink: &dyn StreamSink,
+        iterator: Box<dyn Iterator<Item = Result<StreamEvent, LlmError>> + Send>,
+    ) -> Result<ModelCall, LlmError> {
+        let mut text = String::new();
+        let mut pending = String::new();
+        let mut accumulator = ToolCallAccumulator::new();
+        let mut usage: Option<LlmUsage> = None;
+        let mut finish_reason: Option<String> = None;
+        let mut last_flush = Instant::now();
+
+        let flush = |pending: &mut String, last_flush: &mut Instant| {
+            if !pending.is_empty() {
+                sink.on_text_delta(session_id, turn_id, step, pending);
+                pending.clear();
+            }
+            *last_flush = Instant::now();
+        };
+
+        let (tx, rx) = mpsc::channel::<Result<StreamEvent, LlmError>>();
+        let pump = thread::Builder::new()
+            .name("witcode-stream".to_owned())
+            .spawn(move || {
+                for item in iterator {
+                    if tx.send(item).is_err() {
+                        break;
+                    }
+                }
+            });
+        if pump.is_err() {
+            sink.on_stream_end(session_id, turn_id, "error");
+            return Err(LlmError::new(
+                LlmErrorKind::Other,
+                "stream reader thread unavailable",
+            ));
+        }
+        // Dropping the join handle detaches the pump on purpose: joining it
+        // would reintroduce the stall on cancellation while the provider is
+        // blocked in `next()`. Dropping `rx` makes the worker exit at its next
+        // `send` or once the provider iterator ends.
+        drop(pump);
+
+        loop {
+            match rx.recv_timeout(STREAM_CANCEL_POLL_INTERVAL) {
+                Ok(item) => {
+                    if slot.is_cancelled() {
+                        drop(rx);
+                        flush(&mut pending, &mut last_flush);
+                        sink.on_stream_end(session_id, turn_id, "cancelled");
+                        return Ok(ModelCall::Cancelled);
+                    }
+                    let event = match item {
+                        Ok(event) => event,
+                        Err(error) => {
+                            drop(rx);
+                            flush(&mut pending, &mut last_flush);
+                            sink.on_stream_end(session_id, turn_id, "error");
+                            return Err(error);
+                        }
+                    };
+                    match event {
+                        StreamEvent::TextDelta { text: delta } => {
+                            text.push_str(&delta);
+                            pending.push_str(&delta);
+                            if pending.chars().count() >= STREAM_FLUSH_CHARS
+                                || last_flush.elapsed() >= STREAM_FLUSH_INTERVAL
+                            {
+                                flush(&mut pending, &mut last_flush);
+                            }
+                        }
+                        StreamEvent::ToolCallDelta {
+                            index,
+                            id,
+                            name,
+                            arguments_delta,
+                        } => {
+                            // A tool call ends the assistant text block; flush first so
+                            // the UI never renders tool arguments before their prose.
+                            flush(&mut pending, &mut last_flush);
+                            accumulator.apply(&ToolCallDelta {
+                                index,
+                                id: id.clone(),
+                                name: name.clone(),
+                                arguments_delta: arguments_delta.clone(),
+                            });
+                            sink.on_tool_args_delta(
+                                session_id,
+                                turn_id,
+                                step,
+                                index,
+                                name.as_deref(),
+                                &arguments_delta,
+                            );
+                        }
+                        StreamEvent::Usage(event_usage) => {
+                            flush(&mut pending, &mut last_flush);
+                            usage = Some(event_usage);
+                        }
+                        StreamEvent::Done {
+                            finish_reason: reason,
+                        } => {
+                            drop(rx);
+                            flush(&mut pending, &mut last_flush);
+                            if reason.is_some() {
+                                finish_reason = reason;
+                            }
+                            break;
+                        }
+                        StreamEvent::Error { message, .. } => {
+                            drop(rx);
+                            flush(&mut pending, &mut last_flush);
+                            sink.on_stream_end(session_id, turn_id, "error");
+                            return Err(LlmError::parse(message, false));
+                        }
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    if slot.is_cancelled() {
+                        drop(rx);
+                        flush(&mut pending, &mut last_flush);
+                        sink.on_stream_end(session_id, turn_id, "cancelled");
+                        return Ok(ModelCall::Cancelled);
+                    }
+                }
+                // The pump finished normally (the provider iterator ended).
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        flush(&mut pending, &mut last_flush);
+
+        // The cancel flag may have been set while the last chunk was in flight;
+        // report cancellation instead of a misleading `completed`.
+        if slot.is_cancelled() {
+            sink.on_stream_end(session_id, turn_id, "cancelled");
+            return Ok(ModelCall::Cancelled);
+        }
+
+        sink.on_stream_end(session_id, turn_id, "completed");
+        Ok(ModelCall::Response(ChatResponse {
+            text,
+            tool_calls: accumulator.finish(),
+            finish_reason,
+            usage,
+        }))
     }
 
     fn append_event(

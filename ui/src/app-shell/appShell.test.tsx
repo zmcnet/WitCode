@@ -68,6 +68,54 @@ afterEach(() => {
   delete document.documentElement.dataset.theme
 })
 
+describe('createMockTransport stream channel', () => {
+  it('emits contract deltas and a completed end event before the echo message', async () => {
+    const transport = createMockTransport({
+      echoDelayMs: 200,
+      streamIntervalMs: 4,
+    })
+    const snapshot = (await transport.open('mock-session')) as {
+      state: { session_id: string }
+    }
+    const sessionId = snapshot.state.session_id
+    const subscribe = transport.subscribeStream
+    if (subscribe === undefined) {
+      throw new Error('mock transport is missing subscribeStream')
+    }
+    const deltas: Array<Record<string, unknown>> = []
+    const ends: Array<Record<string, unknown>> = []
+    const detach = await subscribe(
+      (payload) => deltas.push(payload as Record<string, unknown>),
+      (payload) => ends.push(payload as Record<string, unknown>),
+    )
+
+    await transport.submitIntent(sessionId, {
+      type: 'send_message',
+      text: '流式演示',
+    })
+    await waitFor(() => {
+      expect(ends).toHaveLength(1)
+    })
+
+    expect(deltas.length).toBeGreaterThan(1)
+    for (const delta of deltas) {
+      expect(delta['sessionId']).toBe(sessionId)
+      expect(typeof delta['turnId']).toBe('string')
+      expect(delta['step']).toBe(1)
+      expect(typeof delta['textDelta']).toBe('string')
+    }
+    expect(deltas.map((delta) => delta['textDelta']).join('')).toContain(
+      'Mock 回复',
+    )
+    expect(ends[0]).toMatchObject({
+      sessionId,
+      turnId: deltas[0]?.['turnId'],
+      reason: 'completed',
+    })
+    detach()
+  })
+})
+
 describe('AppShell integration (mock transport)', () => {
   it('creates a session, sends, shows approval, switches, and toggles settings', async () => {
     render(<App />)

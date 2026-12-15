@@ -46,6 +46,7 @@ fn sample_settings() -> Settings {
         max_steps_per_turn: 8,
         system_prompt: "custom prompt".to_owned(),
         memory_policy: crate::memory::MemoryPolicy::default(),
+        streaming_enabled: false,
     }
 }
 
@@ -70,7 +71,34 @@ fn defaults_match_the_contract() {
         settings.memory_policy,
         crate::memory::MemoryPolicy::default()
     );
+    assert!(
+        settings.streaming_enabled,
+        "streaming defaults to enabled (P20)"
+    );
     settings.validate().expect("defaults are valid");
+}
+
+#[test]
+fn streaming_enabled_defaults_to_true_and_round_trips() {
+    let dir = tempdir().expect("tempdir");
+    let store = SettingsStore::new(dir.path());
+
+    // Older settings files omit the field: streaming stays on.
+    write_raw(&store, r#"{"version":1,"providers":[]}"#);
+    assert!(store.load().expect("load").streaming_enabled);
+
+    let mut settings = Settings::default();
+    settings.streaming_enabled = false;
+    store.save(&settings).expect("save");
+    assert!(!store.load().expect("load").streaming_enabled);
+
+    let raw = fs::read_to_string(store.path()).expect("read settings");
+    let persisted: serde_json::Value = serde_json::from_str(&raw).expect("settings JSON");
+    assert_eq!(
+        persisted.get("streaming_enabled"),
+        Some(&serde_json::Value::Bool(false)),
+        "field must be persisted under its frozen name: {raw}"
+    );
 }
 
 #[test]

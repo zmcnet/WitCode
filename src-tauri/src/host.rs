@@ -30,6 +30,7 @@ use witcode_core::partner::{
 use witcode_core::settings::{ProviderConfig, ProviderProtocol, Settings};
 use witcode_engine::{
     builtin_partner_registry, LlmPartnerCaller, ProviderEmbedder, RuntimeMemorySink, SessionLog,
+    StreamSink,
 };
 use witcode_engine::{Engine, EngineConfig, EngineError};
 use witcode_llm::embeddings::EmbeddingsConfig;
@@ -43,6 +44,15 @@ use crate::state::DesktopState;
 
 /// Independent Tauri event channel for approval prompts (decision 0014 §6).
 pub const APPROVAL_EVENT: &str = "witcode://approval-requested";
+
+/// Streaming text / tool-argument deltas (P20, decision 0022).
+///
+/// Deliberately an `emit` channel, not a command: streaming never enters the
+/// session log, the projection hub or the ACL surface.
+pub const STREAM_DELTA_EVENT: &str = "witcode://stream-delta";
+
+/// End-of-stream marker for one step (P20, decision 0022).
+pub const STREAM_END_EVENT: &str = "witcode://stream-end";
 
 /// Provider test output returned to the settings panel.
 #[derive(Debug, Clone, Serialize)]
@@ -592,6 +602,112 @@ fn synthetic_edit_diff(path: &str, args: Option<&Value>, fallback: &str) -> Stri
 }
 
 // ---------------------------------------------------------------------------
+// Streaming bridge (P20 / decision 0022)
+// ---------------------------------------------------------------------------
+
+/// Emits `witcode://stream-delta` / `witcode://stream-end` to the desktop UI.
+///
+/// Same attach pattern as [`ApprovalBridge`]: the app handle is installed once
+/// after startup, and a missing handle or a failed emit is logged, never
+/// propagated — streaming is a display channel and must not fail a turn.
+pub(crate) struct StreamBridge {
+    app: Mutex<Option<AppHandle>>,
+}
+
+impl StreamBridge {
+    pub(crate) fn new() -> Self {
+        Self {
+            app: Mutex::new(None),
+        }
+    }
+
+    /// Installs the Tauri emitter once the app handle exists.
+    pub(crate) fn attach_app(&self, app: AppHandle) {
+        *self
+            .app
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(app);
+    }
+
+    fn emit(&self, event: &str, payload: Value) {
+        let app = self
+            .app
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        let Some(app) = app else {
+            return;
+        };
+        if let Err(error) = app.emit(event, payload) {
+            eprintln!("witcode: failed to emit {event}: {error}");
+        }
+    }
+
+    fn delta(&self, payload: Value) {
+        self.emit(STREAM_DELTA_EVENT, payload);
+    }
+
+    fn end(&self, session_id: &str, turn_id: &str, reason: &str) {
+        self.emit(
+            STREAM_END_EVENT,
+            json!({
+                "sessionId": session_id,
+                "turnId": turn_id,
+                "reason": reason,
+            }),
+        );
+    }
+}
+
+/// [`StreamSink`] backed by the desktop event bridge.
+///
+/// Holds `DesktopState` (an `Arc` bundle of shared primitives), not the app
+/// handle itself, so engines can be built before the window exists.
+pub(crate) struct HostStreamSink {
+    state: DesktopState,
+}
+
+impl HostStreamSink {
+    pub(crate) fn new(state: DesktopState) -> Self {
+        Self { state }
+    }
+}
+
+impl StreamSink for HostStreamSink {
+    fn on_text_delta(&self, session_id: &str, turn_id: &str, step: u32, delta: &str) {
+        self.state.stream.delta(json!({
+            "sessionId": session_id,
+            "turnId": turn_id,
+            "step": step,
+            "textDelta": delta,
+        }));
+    }
+
+    fn on_tool_args_delta(
+        &self,
+        session_id: &str,
+        turn_id: &str,
+        step: u32,
+        index: u32,
+        name: Option<&str>,
+        delta: &str,
+    ) {
+        self.state.stream.delta(json!({
+            "sessionId": session_id,
+            "turnId": turn_id,
+            "step": step,
+            "toolCallIndex": index,
+            "toolName": name,
+            "toolArgsDelta": delta,
+        }));
+    }
+
+    fn on_stream_end(&self, session_id: &str, turn_id: &str, reason: &str) {
+        self.state.stream.end(session_id, turn_id, reason);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Engine construction
 // ---------------------------------------------------------------------------
 
@@ -607,6 +723,7 @@ impl DesktopState {
     /// Installs the Tauri emitter used for approval prompts and runtime events.
     pub fn attach_app_handle(&self, app: AppHandle) {
         self.approval.attach_app(app.clone());
+        self.stream.attach_app(app.clone());
         self.runtimes.attach_app(app);
     }
 
@@ -680,6 +797,14 @@ impl DesktopState {
             ..BudgetLimits::default()
         };
 
+        // P20: the sink is attached only when the user keeps streaming on; a
+        // disabled toggle must reproduce the pre-P20 `complete()` path exactly.
+        let stream_sink: Option<Arc<dyn StreamSink>> = if settings.streaming_enabled {
+            Some(Arc::new(HostStreamSink::new(self.clone())))
+        } else {
+            None
+        };
+
         let engine = Engine::new(EngineConfig {
             workspace_root: std::path::PathBuf::from(workspace),
             artifacts_root,
@@ -694,6 +819,7 @@ impl DesktopState {
             max_steps: settings.max_steps_per_turn.clamp(1, 64),
             sandbox: None,
             memory: Some(Arc::clone(&self.memory)),
+            stream_sink,
         })
         .map_err(|err| format!("引擎初始化失败：{err}"))?;
         let engine = Arc::new(engine);
