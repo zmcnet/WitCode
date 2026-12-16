@@ -6,7 +6,8 @@
   - **ZCode Rust 基线（2026-12-16，worktree `s1-streaming-output-7b01ab`，分支 `claude/s1-streaming-output-7b01ab`）**：
     - 本地提交：`8fe754c`（ZCode 原版 UI 替换仿制 UI）、`b7fc4ff`（5 个 Rust UI 辅助命令）、
       `538635b`（ZCode 壳 ↔ Tauri/Rust 适配层 + WitCode 设置分区）、`37aa6dd`（验收/README 更新）、
-      `f8f511c`（启动性能优化 + 适配层死代码清理）；另有验收/窗口 ACL 修复提交（见 `git log`）；均未 push 远端（远端仍停在 `086331e`）。
+      `f8f511c`（启动性能优化 + 适配层死代码清理）；另有验收/窗口 ACL 修复提交（见 `git log`）；已 push 到
+      gitea/github/gitee/gitcode/cnb（`main` 与 `claude/s1-streaming-output-7b01ab` 均已更新）。
     - UI 基线：`ui/src` = ZCode v4.0.0 `packages/ui/src` 2230 文件；`ui/vendor/zcode/*` 9 个只读
       workspace 包（commit `a4b4445141eb7d3b3e99eada9292775383bfc44e`，Apache-2.0）；旧仿制 UI/测试/配置已删。
     - Tauri 适配层：`ui/app/services/**`（IServiceAccessor）、`ui/app/platform.ts`（IPlatformService）、
@@ -314,8 +315,8 @@
   - `npm run tauri build -- --bundles nsis` 退出码 0（本机缓存命中，未设代理）；产物：`src-tauri/target/release/bundle/nsis/WitCode_0.1.0_x64-setup.exe`，6,181,751 字节（5.90 MiB），SHA-256 `364cd244a869b0e70b28cabf6dfbbb70eb7b302b7561e5de1478ce36857057f3`。
   - 视觉自检截图保存在 `tmp/zcode-ui/shots/`（明/暗外壳、设置常规/模型设置、右侧面板、流式态等）；安装包内界面未单独点击复验（与 release/dev 同一构建产物，dev 窗口已自检）。
 - 下一步：
-  1. 用户在 ZCode 原版界面（`npm run dev` 或新 NSIS 安装包）体验并给出微调意见；确认后可推送本地 5 个新提交到 Gitea 等远端。
+  1. 用户在 ZCode 原版界面（`npm run dev` 或新 NSIS 安装包）体验并给出微调意见；本地新提交已推送到 Gitea 等 5 个远端。
   2. 用真实外部 provider 在 Tauri/安装包窗口抽查流式回复、工具调用与审批。
   3. 视需要补齐：按键队列发送、turn interrupted 显示、任务 rename/pin/archive 持久化到 Rust、Web 只读分享插件恢复。
   4. 继续性能优化残余：pinyin-pro / `@modelcontextprotocol/client` 因聊天核心静态引用仍在主包；聊天 Markdown（katex/mermaid）按需加载可评估。
-- 最后更新：2026-12-16 16:05（ZCode 原版 UI + Rust/Tauri 适配层完成；P19/P20 验收通过、NSIS 打包与真机验证通过；待用户验收与推送授权）
+- 最后更新：2026-12-16 16:18（ZCode 原版 UI + Rust/Tauri 适配层完成；P19/P20 验收通过、NSIS 打包与真机验证通过；已推送到 5 个远端；待用户验收与视觉微调）
