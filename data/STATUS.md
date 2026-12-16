@@ -1,8 +1,42 @@
 # WitCode 状态
 
-- 当前阶段：P20（S1 流式输出，decision 0022）
-- 阶段状态：完成（P20 ACCEPTANCE PASSED）
+- 当前阶段：ZCode Rust 基线（decision 0024，取代 0023 手写仿制 UI）
+- 阶段状态：已完成（P19/P20 验收通过，真机核心链路已通，打包通过）；待用户验收与视觉微调
 - 已完成：
+  - **ZCode Rust 基线（2026-12-16，worktree `s1-streaming-output-7b01ab`，分支 `claude/s1-streaming-output-7b01ab`）**：
+    - 本地提交：`8fe754c`（ZCode 原版 UI 替换仿制 UI）、`b7fc4ff`（5 个 Rust UI 辅助命令）、
+      `538635b`（ZCode 壳 ↔ Tauri/Rust 适配层 + WitCode 设置分区）、`37aa6dd`（验收/README 更新）、
+      `f8f511c`（启动性能优化 + 适配层死代码清理）；另有验收/窗口 ACL 修复提交（见 `git log`）；均未 push 远端（远端仍停在 `086331e`）。
+    - UI 基线：`ui/src` = ZCode v4.0.0 `packages/ui/src` 2230 文件；`ui/vendor/zcode/*` 9 个只读
+      workspace 包（commit `a4b4445141eb7d3b3e99eada9292775383bfc44e`，Apache-2.0）；旧仿制 UI/测试/配置已删。
+    - Tauri 适配层：`ui/app/services/**`（IServiceAccessor）、`ui/app/platform.ts`（IPlatformService）、
+      `ui/app/agent/**`（v4 握手/快照帧/rows/流式尾行/审批/命令 ACK/sessions-index），未引入 ZCode
+      RPC/WebSocket/Electron 业务层。
+    - 设置：模型设置页保存 Base URL/API Key（写入 Rust 加密密钥库）；新增「WitCode」设置分区：
+      密钥库初始化/解锁/锁定 + 流式输出、每 turn 最大步数、会话预算、工作区根目录；
+      个性化页编辑默认 Claude Code 中文系统提示词（`25d5421` 已落地默认值）。
+    - Rust：新增 `zcode_system_info` / `zcode_workspace_ensure` / `zcode_fs_readdir` /
+      `zcode_fs_stat` / `zcode_fs_read_text`（ACL 三处同步）；移除不存在 web.html 资源引用；
+      窗口核心权限（最小化/最大化/还原/关闭/拖动/全屏/查询）集中放在
+      `src-tauri/capabilities/window.json`（`default.json` 只保留 `core:default` 与命令
+      `allow-*`，满足 `p4_acl` 契约）。
+    - 性能：主入口 chunk 12,952.81 kB（gzip 3,495.79）→ 9,262.10 kB（gzip 2,674.41），
+      raw -28.5%、gzip -23.5%；懒加载设置/终端/预览/Git/工作流等面板、非默认语言包、Lucide 图标表。
+    - 真机验证（Tauri dev + WebView2 CDP + 本地 mock OpenAI SSE，数据目录 `tmp/zcode-baseline/dev-data`）：
+      首启直接进入 ZCode 工作区（无 Welcome/迁移向导）；Provider 保存；密钥库初始化/解锁/锁定与
+      未解锁保存 Key 的中文引导；新任务/历史任务打开（模型选择恢复）；流式/非流式回退；工具调用
+      （折叠「已处理」内，可展开「已读取 README.md」）；`write_file` 审批允许一次→文件落盘；
+      停止生成；重启后历史/任务保持；窗口最大化/还原。
+    - Release 打包：`npm run tauri build -- --bundles nsis` 通过，产物
+      `src-tauri/target/release/bundle/nsis/WitCode_0.1.0_x64-setup.exe`（20,037,688 字节，
+      SHA-256 `8c91ab3fb5f198365aefdb576d2790899eb5a857f668178de746e108e2dc8ffe`）；release exe 加载
+      dist 后验证主界面、懒加载设置、密钥库解锁、发送流式回复正常。
+    - 验收脚本已改为 ZCode 基线锚点：`data/acceptance/P19/{check-ui-contracts.mjs,accept.sh,accept.ps1,visual-checklist.md}`、
+      `data/acceptance/P20/accept.sh`、`justfile ui-install/ui-check`。
+    - 已知限制：任务 rename/置顶/归档为适配层内存覆盖（重启回到 Rust 标题）；运行中再次发送由
+      Rust 拒绝（无队列）；模型切换/compact 等命令 rejected；Web 只读分享 `web.html` 移出本基线
+      （`core/web` 能力保留，后续作为插件恢复）；ZCode 云登录/远程/内置浏览器等返回不支持；
+      取消后的 turn 目前只显示用户消息（未映射 interrupted 状态）；真实外部 provider 未在本轮复测。
   - P1 工程基线：Cargo workspace、Tauri 2 壳、React/Vite/TS、CI、justfile、验收脚本
   - P2 事件与日志：29 kind/五模式总线、事件文件真源 + JSONL + SQLite WAL、replay/deriveMessages、崩溃测试
   - P2 审查修复：seq 持久 watermark + 锁内分配、UUID-only 会话 ID、UTF-8 截断回退、CorruptLog、10k+200 分层重放、symlink 拒绝、kind 级重入检测
@@ -128,6 +162,10 @@
     - 右侧面板：7 个等宽纵向「图标+文字」tab（360px 下不截断）+ 审批数 badge；审批/活动/伙伴/记忆/会话/插件/运行时/恢复模块卡片化 tokens 化
     - 验证：UI 38 文件 371 tests + typecheck + lint + build + P19 守卫；Tauri dev + CDP 真机自检明暗主题、设置页、右侧 7 tab、流式逐词（光标/运行态/取消）；本地 mock 的 stream/cancel/tool/off 4 场景全部 PASS；完整 `P20 ACCEPTANCE PASSED`
 - 验收结果（主代理独立执行）：
+  - **ZCode Rust 基线（2026-12-16，最终代码）**：
+    - `MSYS_NO_PATHCONV=1 bash data/acceptance/P20/accept.sh` → **`P20 ACCEPTANCE PASSED`**（`tmp/zcode-baseline/p20-accept-final.log`）：fmt/clippy/workspace 全绿；p20_stream 11、p20_stream_adapter 2；P19 core/web 回归、UI 合同守卫；UI 8 文件 80 tests + typecheck + build；src-tauri serial tests、p4_acl 3（`capabilities/window.json` 拆分后）
+    - `MSYS_NO_PATHCONV=1 bash data/acceptance/P19/accept.sh` → **`P19 ACCEPTANCE PASSED`**（`tmp/zcode-baseline/p19-accept-final.log`）：UI 合同守卫；fmt/clippy/workspace 全绿；P18 三组回归、core/web 测试；UI 8 文件 80 tests + typecheck + build；src-tauri serial tests、p4_acl 3
+    - release 真机补充：设置页界面语言切到「日本語」后日文界面即时生效，切回「中文简体」恢复。
   - P1：`just check`、`just accept`、`just dev` 全绿
   - P2：`bash data/acceptance/P2/accept.sh` → `P2 ACCEPTANCE PASSED`（含修复后 126 lib + 6 crash + 7 replay + 2 store replay）
   - P3：`bash data/acceptance/P3/accept.sh` → `P3 ACCEPTANCE PASSED`
@@ -276,8 +314,8 @@
   - `npm run tauri build -- --bundles nsis` 退出码 0（本机缓存命中，未设代理）；产物：`src-tauri/target/release/bundle/nsis/WitCode_0.1.0_x64-setup.exe`，6,181,751 字节（5.90 MiB），SHA-256 `364cd244a869b0e70b28cabf6dfbbb70eb7b302b7561e5de1478ce36857057f3`。
   - 视觉自检截图保存在 `tmp/zcode-ui/shots/`（明/暗外壳、设置常规/模型设置、右侧面板、流式态等）；安装包内界面未单独点击复验（与 release/dev 同一构建产物，dev 窗口已自检）。
 - 下一步：
-  1. 在运行中的新版 Tauri 窗口体验 ZCode 风格界面并给出微调意见（外壳/侧栏/对话/Composer/设置/右侧面板）。
-  2. 用真实外部 provider 在安装包/Tauri 窗口抽查 S1（逐词显示与取消；流式工具参数与关闭开关回退整段回复已由本地 mock 端到端 4 场景通过）。
-  3. 在安装包内实测 Web 分享页是否加载真实 `web.html`（TD-DELIVERY-004 打包态仍待验证）。
-  4. 在有 runner 的 CI 上实跑 `--bundles nsis,msi` 与 artifact 上传。
-- 最后更新：2026-12-16（ZCode UI 整套视觉+核心页面移植完成：P20 验收通过、明暗主题与 4 场景端到端自检通过、NSIS 重建；待用户体验微调）
+  1. 用户在 ZCode 原版界面（`npm run dev` 或新 NSIS 安装包）体验并给出微调意见；确认后可推送本地 5 个新提交到 Gitea 等远端。
+  2. 用真实外部 provider 在 Tauri/安装包窗口抽查流式回复、工具调用与审批。
+  3. 视需要补齐：按键队列发送、turn interrupted 显示、任务 rename/pin/archive 持久化到 Rust、Web 只读分享插件恢复。
+  4. 继续性能优化残余：pinyin-pro / `@modelcontextprotocol/client` 因聊天核心静态引用仍在主包；聊天 Markdown（katex/mermaid）按需加载可评估。
+- 最后更新：2026-12-16 16:05（ZCode 原版 UI + Rust/Tauri 适配层完成；P19/P20 验收通过、NSIS 打包与真机验证通过；待用户验收与推送授权）

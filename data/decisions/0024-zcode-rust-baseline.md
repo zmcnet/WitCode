@@ -1,7 +1,7 @@
 # 0024 — 回归 ZCode 源码基线（React 原版 UI + Rust/Tauri 内核）
 
 - 日期：2026-12-16
-- 状态：已决策，实施中
+- 状态：已完成（2026-12-16，P19/P20 验收通过；待用户验收与推送授权）
 - 取代：`0023-zcode-ui-port.md` 中"手写仿制 ZCode 视觉"的路线
 
 ## 1. 背景
@@ -64,8 +64,10 @@
     密钥库初始化/解锁/锁定、流式输出、最大步数、会话预算、工作区根目录。
   - 修复首启自动弹出 ZCode 迁移向导（`settingsSyncService` 空发现）、发送后
     「分组操作失败」常驻 toast（`taskGroupService.read/admit` 空实现）。
-  - Tauri：移除不存在的 `ui/dist/web.html` resources；补齐窗口最大化/最小化/关闭/拖动/
-    全屏权限；`cargo build -p src-tauri` 不再需要 `TAURI_CONFIG` 覆盖。
+  - Tauri：移除不存在的 `ui/dist/web.html` resources；窗口核心权限集中到既有
+    `capabilities/window.json`（最小化/最大化/还原/toggle/internal-toggle/关闭/拖动/全屏/
+    is-maximized/is-fullscreen），`capabilities/default.json` 保持只含 `core:default` 与命令
+    `allow-*`（`p4_acl` 契约）；`cargo build -p src-tauri` 不再需要 `TAURI_CONFIG` 覆盖。
 - 真机验证（Tauri WebView2 + CDP + 本地 mock OpenAI SSE，数据目录
   `tmp/zcode-baseline/dev-data`）：
   - 首启直接进入 ZCode 工作区，无 Welcome、无迁移向导；侧栏显示 `default` 项目与任务。
@@ -102,3 +104,19 @@
      raw -28.5%、gzip -23.5%；拆出语言包、SettingsPage、Terminal、各侧栏面板等独立 chunk。
 
 `ui/vendor/zcode/**` 保持只读，不修改。
+
+## 7. 验收记录（2026-12-16）
+
+- `bash data/acceptance/P20/accept.sh`（日志 `tmp/zcode-baseline/p20-accept-final.log`）→
+  `P20 ACCEPTANCE PASSED`：fmt/clippy/workspace、p20_stream 11、p20_stream_adapter 2、
+  P19 core/web 回归、UI 合同守卫、UI 8 文件 80 tests、typecheck、ZCode 桌面 UI 生产构建、
+  src-tauri serial tests、p4_acl 3。
+- `bash data/acceptance/P19/accept.sh`（日志 `tmp/zcode-baseline/p19-accept-final.log`）→
+  `P19 ACCEPTANCE PASSED`：UI 合同守卫、fmt/clippy/workspace、P18 三组回归、core/web 测试、
+  UI 8 文件 80 tests、typecheck、生产构建、src-tauri serial tests、p4_acl 3。
+- 窗口权限修复：`default.json` 只保留 `core:default` + 命令 `allow-*`（满足 `p4_acl`），
+  10 条窗口核心权限集中在 `capabilities/window.json`。
+- NSIS：`WitCode_0.1.0_x64-setup.exe`（20,037,688 字节，SHA-256
+  `8c91ab3fb5f198365aefdb576d2790899eb5a857f668178de746e108e2dc8ffe`）；release exe
+  以 `tmp/zcode-baseline/dev-data` 启动验证主界面、窗口最大化/还原、设置页与多语言切换
+  （日文按需加载后切回中文）。

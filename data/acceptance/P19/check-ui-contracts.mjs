@@ -116,6 +116,7 @@ const requiredPaths = [
   'ui/app/agent/approval.ts',
   'ui/app/settings/WitCodeSettingsSection.tsx',
   'src-tauri/capabilities/default.json',
+  'src-tauri/capabilities/window.json',
   'src-tauri/tauri.conf.json',
   'crates/engine/src/stream.rs',
   'src-tauri/src/host.rs',
@@ -225,9 +226,13 @@ expectFile('capabilities', 'src-tauri/capabilities/default.json', [
   'allow-zcode-fs-read-text',
   'allow-secrets-set-api-key',
   'allow-approval-answer',
+])
+expectFile('window capability', 'src-tauri/capabilities/window.json', [
   'core:window:allow-minimize',
   'core:window:allow-maximize',
   'core:window:allow-close',
+  'core:window:allow-start-dragging',
+  'core:window:allow-set-fullscreen',
 ])
 expectFile('tauri config', 'src-tauri/tauri.conf.json', [
   '"frontendDist": "../ui/dist"',
