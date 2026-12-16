@@ -32,10 +32,6 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": {
-      "../ui/dist/web.html": "resources/ui/dist/web.html",
-      "../ui/dist/assets": "resources/ui/dist/assets"
-    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

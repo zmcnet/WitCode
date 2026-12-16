@@ -107,6 +107,7 @@ import {
 } from "@/settings-search/index.js";
 import { resolveComputerUseAvailability } from "@/settings/computerUseAvailability.js";
 import { MigrationSection } from "@/settings/MigrationSection.js";
+import { WitCodeSettingsSection } from "../app/settings/WitCodeSettingsSection.js";
 import { SETTINGS_FRAME_CONTENT_CLASSNAME } from "@/settings/SettingsPageParts.js";
 import {
   SettingsBreadcrumbProvider,
@@ -2074,6 +2075,8 @@ export function SettingsPage({
                                 })}
                               </p>
                             )
+                          ) : activeSection === "witcode" ? (
+                            <WitCodeSettingsSection />
                           ) : activeSection === "appearance" ? (
                             <AppearanceSectionContent
                               isMacDesktop={Boolean(isDesktop && isMacDesktop)}

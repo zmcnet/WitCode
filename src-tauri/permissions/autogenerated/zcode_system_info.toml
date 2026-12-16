@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-zcode-system-info"
+description = "Enables the zcode_system_info command without any pre-configured scope."
+commands.allow = ["zcode_system_info"]
+
+[[permission]]
+identifier = "deny-zcode-system-info"
+description = "Denies the zcode_system_info command without any pre-configured scope."
+commands.deny = ["zcode_system_info"]

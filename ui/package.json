@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "typecheck": "node scripts/typecheck.mjs"
   },
   "dependencies": {
@@ -101,6 +102,7 @@
     "tailwindcss": "^4.2.2",
     "typescript": "6.0.2",
     "unified": "^11.0.5",
-    "vite": "^8.0.2"
+    "vite": "^8.0.2",
+    "vitest": "^5.1.2"
   }
 }

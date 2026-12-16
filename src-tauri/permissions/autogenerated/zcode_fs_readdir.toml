@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-zcode-fs-readdir"
+description = "Enables the zcode_fs_readdir command without any pre-configured scope."
+commands.allow = ["zcode_fs_readdir"]
+
+[[permission]]
+identifier = "deny-zcode-fs-readdir"
+description = "Denies the zcode_fs_readdir command without any pre-configured scope."
+commands.deny = ["zcode_fs_readdir"]

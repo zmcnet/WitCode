@@ -75,6 +75,12 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     groupId: "basics",
   },
   {
+    id: "witcode",
+    icon: Settings,
+    titleId: "settings.witcode.title",
+    groupId: "basics",
+  },
+  {
     id: "modelProvider",
     icon: Package,
     titleId: "settings.modelProviderTitle",

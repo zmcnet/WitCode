@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-zcode-workspace-ensure"
+description = "Enables the zcode_workspace_ensure command without any pre-configured scope."
+commands.allow = ["zcode_workspace_ensure"]
+
+[[permission]]
+identifier = "deny-zcode-workspace-ensure"
+description = "Denies the zcode_workspace_ensure command without any pre-configured scope."
+commands.deny = ["zcode_workspace_ensure"]

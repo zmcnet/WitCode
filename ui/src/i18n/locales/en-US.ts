@@ -3843,6 +3843,61 @@ const enUS: Record<string, string> = {
   "settings.themeMode.zai-dark": "Dark",
   "settings.themeMode.system": "System",
   "settings.appearanceTitle": "Appearance",
+  "settings.witcode.title": "WitCode",
+  "settings.witcode.retry": "Retry",
+  "settings.witcode.secrets.title": "Secrets Vault",
+  "settings.witcode.secrets.description":
+    "Model API keys are entered per provider in Model Settings and stored encrypted in the local secrets vault. Initialize and unlock the vault before adding or changing an API key.",
+  "settings.witcode.secrets.statusLabel": "Status",
+  "settings.witcode.secrets.statusDescription":
+    "While locked, model API keys cannot be added or changed, and requests cannot read local secrets.",
+  "settings.witcode.secrets.statusUninitialized": "Not initialized",
+  "settings.witcode.secrets.statusLocked": "Locked",
+  "settings.witcode.secrets.statusUnlocked": "Unlocked",
+  "settings.witcode.secrets.passwordLabel": "Master password",
+  "settings.witcode.secrets.passwordDescription":
+    "Initialization requires at least 8 characters. The master password only decrypts local data; keep it safe—it cannot be recovered.",
+  "settings.witcode.secrets.passwordPlaceholder": "Enter master password",
+  "settings.witcode.secrets.passwordRequired": "Enter the master password",
+  "settings.witcode.secrets.loading": "Reading secrets vault status…",
+  "settings.witcode.secrets.initialize": "Initialize vault",
+  "settings.witcode.secrets.unlock": "Unlock",
+  "settings.witcode.secrets.lock": "Lock",
+  "settings.witcode.secrets.initializing": "Initializing…",
+  "settings.witcode.secrets.unlocking": "Unlocking…",
+  "settings.witcode.secrets.locking": "Locking…",
+  "settings.witcode.secrets.initialized": "Secrets vault initialized and unlocked",
+  "settings.witcode.secrets.unlocked": "Secrets vault unlocked",
+  "settings.witcode.secrets.locked": "Secrets vault locked",
+  "settings.witcode.runtime.title": "Runtime Settings",
+  "settings.witcode.runtime.description":
+    "These settings are stored in the local WitCode backend settings file and apply to all sessions.",
+  "settings.witcode.runtime.restartHint":
+    "Saving settings rebuilds the engine and cancels running replies.",
+  "settings.witcode.runtime.streamingLabel": "Streaming output",
+  "settings.witcode.runtime.streamingDescription":
+    "Show replies incrementally for providers that support streaming; when off, wait for the full reply.",
+  "settings.witcode.runtime.maxStepsLabel": "Max steps per turn",
+  "settings.witcode.runtime.maxStepsDescription":
+    "Maximum number of steps executed in a single turn (1–64).",
+  "settings.witcode.runtime.budgetLabel": "Session budget (USD)",
+  "settings.witcode.runtime.budgetDescription":
+    "Spending cap for a single session, greater than 0; leave empty for no limit.",
+  "settings.witcode.runtime.budgetPlaceholder": "Empty for no limit",
+  "settings.witcode.runtime.workspaceRootLabel": "Workspace root",
+  "settings.witcode.runtime.workspaceRootDescription":
+    "Root directory for file access and command execution; leave empty to use the workspace's current directory. Restart required after changing.",
+  "settings.witcode.runtime.workspaceRootPlaceholder":
+    "Empty to use the opened workspace directory",
+  "settings.witcode.runtime.loading": "Loading runtime settings…",
+  "settings.witcode.runtime.save": "Save settings",
+  "settings.witcode.runtime.saving": "Saving…",
+  "settings.witcode.runtime.saved": "Settings saved",
+  "settings.witcode.runtime.errorMaxSteps":
+    "Max steps per turn must be an integer between 1 and 64",
+  "settings.witcode.runtime.errorBudget":
+    "Session budget must be greater than 0, or leave empty for no limit",
+  "settings.witcode.runtime.errorWorkspaceRoot": "Invalid workspace root",
   "settings.shortcuts.saveFailed": "Failed to save shortcuts. Try again.",
   "settings.shortcuts.title": "Keyboard Shortcuts",
   "settings.shortcuts.searchPlaceholder": "Search shortcuts",

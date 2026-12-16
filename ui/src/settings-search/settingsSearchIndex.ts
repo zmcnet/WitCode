@@ -313,6 +313,36 @@ export const SETTINGS_SEARCH_ITEMS = [
     description: "settings.browser.htmlClickOpensBrowserDescription",
     visibility: "desktop",
   },
+  {
+    id: "settings.witcode.secrets.title",
+    section: "witcode",
+    description: "settings.witcode.secrets.description",
+    visibility: "all",
+  },
+  {
+    id: "settings.witcode.runtime.streamingLabel",
+    section: "witcode",
+    description: "settings.witcode.runtime.streamingDescription",
+    visibility: "all",
+  },
+  {
+    id: "settings.witcode.runtime.maxStepsLabel",
+    section: "witcode",
+    description: "settings.witcode.runtime.maxStepsDescription",
+    visibility: "all",
+  },
+  {
+    id: "settings.witcode.runtime.budgetLabel",
+    section: "witcode",
+    description: "settings.witcode.runtime.budgetDescription",
+    visibility: "all",
+  },
+  {
+    id: "settings.witcode.runtime.workspaceRootLabel",
+    section: "witcode",
+    description: "settings.witcode.runtime.workspaceRootDescription",
+    visibility: "all",
+  },
 ] as const satisfies readonly {
   id: string;
   section: SettingsSectionId;
