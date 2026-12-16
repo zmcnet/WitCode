@@ -1,60 +1,59 @@
 #!/usr/bin/env node
 /**
- * P19 UI contract guard (no external packages).
+ * P19 UI contract guard for the ZCode upstream baseline (decision 0024).
  *
- * Scans the desktop shell/chat/panel/settings sources and the read-only Web
- * client for the structural anchors frozen by decision 0021. The goal is to
- * catch accidental regressions (class names, ARIA labels, tokens, animation
- * names, theme/reduced-motion rules, read-only route shape) before a visual
- * review. It does not try to judge pixels.
+ * The hand-written ZCode facsimile from decision 0021 was replaced by the
+ * upstream ZCode React sources in `ui/src` plus a Tauri adapter in `ui/app`.
+ * This guard checks the structural anchors we must not lose:
+ * - the entry mounts ZCode `Root` with the real Tauri platform/services;
+ * - the adapter implements IServiceAccessor/IPlatformService and the v4
+ *   conversation handshake/subscription/approval contract;
+ * - streaming still flows over the non-persistent host events;
+ * - the WitCode settings section exposes the key store and runtime settings;
+ * - the old facsimile sources and the web.html bundle hack stay deleted;
+ * - Tauri keeps its command ACL and window permissions in sync.
  *
- * Usage:
- *   node data/acceptance/P19/check-ui-contracts.mjs [repo-root]
- *
- * Exit code 0 means every checked contract is present. Missing anchors are
- * printed one per line and the process exits 1.
+ * Usage: node data/acceptance/P19/check-ui-contracts.mjs [repo-root]
+ * Exit code 0 means every anchor is present.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(process.argv[2] ?? resolve(scriptDir, '../../..'))
-
 const failures = []
 
 function fail(message) {
   failures.push(message)
 }
 
-function absolute(relativePath) {
-  return join(repoRoot, relativePath)
+function absolute(path) {
+  return join(repoRoot, path)
 }
 
-function readText(relativePath) {
-  const full = absolute(relativePath)
+function readText(path) {
+  const full = absolute(path)
   if (!existsSync(full)) {
-    fail(`missing file: ${relativePath}`)
+    fail(`missing file: ${path}`)
     return null
   }
   try {
     return readFileSync(full, 'utf8')
   } catch (error) {
-    fail(`unreadable file: ${relativePath} (${error.message})`)
+    fail(`unreadable file: ${path} (${error.message})`)
     return null
   }
 }
 
-/** Reads a tree of text sources, skipping build output and dependencies. */
-function readTree(relativeDir, options = {}) {
-  const { productionOnly = false } = options
-  const full = absolute(relativeDir)
+function readTree(path, { productionOnly = false } = {}) {
+  const full = absolute(path)
   if (!existsSync(full)) {
-    fail(`missing directory: ${relativeDir}`)
+    fail(`missing directory: ${path}`)
     return null
   }
-  const parts = []
   const skip = new Set(['node_modules', 'dist', 'coverage', '.vite'])
+  const parts = []
   const walk = (dir) => {
     for (const entry of readdirSync(dir)) {
       if (skip.has(entry)) continue
@@ -66,279 +65,195 @@ function readTree(relativeDir, options = {}) {
       }
       if (productionOnly && /\.test\./i.test(entry)) continue
       if (!/\.(?:rs|tsx?|jsx?|mjs|css|html|json)$/i.test(entry)) continue
-      let text = readFileSync(child, 'utf8')
-      if (productionOnly && entry.endsWith('.rs')) {
-        // Negative route checks must ignore tests that assert 404 for
-        // intentionally unsupported paths.
-        const testModule = text.indexOf('#[cfg(test)]')
-        if (testModule !== -1) text = text.slice(0, testModule)
-      }
-      parts.push(text)
+      parts.push(readFileSync(child, 'utf8'))
     }
   }
-  try {
-    walk(full)
-  } catch (error) {
-    fail(`unreadable tree: ${relativeDir} (${error.message})`)
-    return null
-  }
+  walk(full)
   return parts.join('\n')
 }
 
 function expectText(label, text, needles) {
   if (text === null) return
-  for (const needle of [...needles]) {
-    if (!text.includes(needle)) {
-      fail(`${label}: missing "${needle}"`)
-    }
-  }
-}
-
-function expectFileText(label, relativePath, needles) {
-  expectText(label, readText(relativePath), needles)
-}
-
-function expectTreeText(label, relativeDir, needles) {
-  expectText(label, readTree(relativeDir), needles)
-}
-
-function expectAbsent(label, text, needles) {
-  if (text === null) return
   for (const needle of needles) {
-    if (text.includes(needle)) {
-      fail(`${label}: unexpected "${needle}"`)
-    }
+    if (!text.includes(needle)) fail(`${label}: missing "${needle}"`)
   }
 }
 
-// ---------------------------------------------------------------------------
-// Desktop shell (A)
-// ---------------------------------------------------------------------------
-expectFileText('app shell', 'ui/src/app-shell/AppShell.tsx', [
-  'app-shell-body',
-  'app-shell-panel-slot',
-  'app-shell-scrim',
-  'data-sidebar',
-  'data-panel',
-])
+function expectFile(label, path, needles) {
+  expectText(label, readText(path), needles)
+}
 
-expectFileText('top bar', 'ui/src/app-shell/TopBar.tsx', [
-  'topbar-left',
-  'topbar-nav',
-  'topbar-heading',
-  'topbar-running',
-  'topbar-window-controls',
-  'aria-label="切换侧栏"',
-  'aria-label="设置"',
-])
+function expectTree(label, path, needles, options) {
+  expectText(label, readTree(path, options), needles)
+}
 
-expectFileText('sidebar', 'ui/src/app-shell/Sidebar.tsx', [
-  'sidebar-brand',
-  'sidebar-create',
-  'sidebar-scroll',
-  'data-collapsed',
-  'is-collapsed',
-])
-
-expectFileText('status bar', 'ui/src/app-shell/StatusBar.tsx', [
-  'statusbar',
-  'statusbar-model',
-])
-
-expectFileText('shell layout', 'ui/src/app-shell/shellLayout.ts', [
-  'PANEL_COLLAPSE_MAX_WIDTH = 1100',
-  'NARROW_SIDEBAR_MAX_WIDTH = 820',
-  'SIDEBAR_STORAGE_KEY',
-  'PANEL_STORAGE_KEY',
-  'isNarrowViewport',
-])
-
-expectFileText('theme', 'ui/src/lib/theme.ts', [
-  'THEME_STORAGE_KEY',
-  'applyTheme',
-  'prefers-color-scheme: light',
-  'dataset.theme',
-])
-
-expectFileText('shell tokens/motion/responsive', 'ui/src/styles.css', [
-  '--sidebar-w',
-  '--panel-w',
-  '--topbar-h',
-  'html[data-theme=\'light\']',
-  '@media (prefers-reduced-motion: reduce)',
-  '@media (max-width: 819px)',
-])
-
-// ---------------------------------------------------------------------------
-// Conversation surface (B)
-// ---------------------------------------------------------------------------
-expectFileText('chat view', 'ui/src/chat/ChatView.tsx', [
-  'chat-view',
-  'chat-messages',
-  'chat-jump-bottom',
-  'chat-approvals',
-  'TurnNavigator',
-])
-
-expectFileText('turn group', 'ui/src/chat/TurnGroup.tsx', [
-  'chat-turn',
-  'data-turn-key',
-  'chat-turn-body',
-])
-
-expectFileText('message item', 'ui/src/chat/MessageItem.tsx', [
-  'chat-message-user',
-  'chat-user-bubble',
-  'chat-message-assistant',
-  'data-streaming',
-])
-
-expectFileText('turn navigator', 'ui/src/chat/TurnNavigator.tsx', [
-  'chat-turn-nav',
-  'chat-turn-nav-item-active',
-  'aria-current',
-])
-
-expectFileText('tool group', 'ui/src/chat/ToolGroup.tsx', [
-  'chat-tool-group',
-  'data-tool-group-open',
-  'role="progressbar"',
-  'chat-tool-group-active-detail',
-])
-
-expectFileText('tool card', 'ui/src/chat/ToolCard.tsx', [
-  'chat-tool-result',
-  'chat-tool-glyph',
-  'chat-diff',
-])
-
-expectFileText('composer', 'ui/src/chat/Composer.tsx', [
-  'chat-composer-box',
-  'chat-composer-bar',
-  'chat-composer-tools',
-  'chat-composer-actions',
-  'chat-send-button',
-  'aria-label="取消运行"',
-  'Shift+Enter',
-])
-
-expectFileText('tool summary', 'ui/src/chat/toolSummary.ts', [
-  '已执行',
-  '已修改',
-])
-
-expectFileText('chat motion', 'ui/src/chat/chat.css', [
-  '@keyframes chat-message-enter',
-  '@keyframes chat-stream-in',
-  '@keyframes chat-breathe',
-  '@media (prefers-reduced-motion: reduce)',
-])
-
-// ---------------------------------------------------------------------------
-// Right panel and settings (C)
-// ---------------------------------------------------------------------------
-expectFileText('side panel', 'ui/src/panels/SidePanel.tsx', [
-  'side-panel',
-  'panel-tabs',
-  'panel-tab-active',
-  'panel-view',
-  'data-panel-view',
-  '审批',
-  '活动',
-  '伙伴',
-  '记忆',
-  '会话',
-  '插件',
-  '运行时',
-])
-
-expectFileText('panel motion/theme', 'ui/src/panels/panels.css', [
-  '@keyframes panel-surface-in',
-  'panel-tab-active',
-  'html[data-theme=\'light\']',
-  '@media (prefers-reduced-motion: reduce)',
-])
-
-expectFileText('settings overlay', 'ui/src/settings/SettingsPanel.tsx', [
-  'settings-overlay',
-  'settings-shell',
-  'settings-sidebar',
-  'settings-nav',
-  'settings-content',
-  'settings-nav-item',
-  'is-closing',
-])
-
-expectFileText('settings motion/theme', 'ui/src/settings/settings.css', [
-  '@keyframes settings-overlay-in',
-  '@keyframes settings-shell-in',
-  'html[data-theme=\'light\']',
-  '@media (prefers-reduced-motion: reduce)',
-  '@media (max-width: 760px)',
-])
-
-// ---------------------------------------------------------------------------
-// Read-only Web client (D)
-// ---------------------------------------------------------------------------
-const webHtml = readText('ui/web.html')
-if (webHtml !== null) {
-  expectText('web entry', webHtml, ['id="root"', 'WitCode'])
-  if (!/src=["'][^"']*src\/web\/main\.tsx/.test(webHtml)) {
-    fail('web entry: missing module script for src/web/main.tsx')
+function expectAbsent(label, path, needles) {
+  const full = absolute(path)
+  if (!existsSync(full)) return
+  const text = readFileSync(full, 'utf8')
+  for (const needle of needles) {
+    if (text.includes(needle)) fail(`${label}: unexpected "${needle}"`)
   }
 }
 
-const viteConfig = readText('ui/vite.config.ts')
-if (viteConfig !== null) {
-  expectText('web build wiring', viteConfig, ['web.html'])
+const requiredPaths = [
+  'data/decisions/0024-zcode-rust-baseline.md',
+  'ui/src/Root.tsx',
+  'ui/src/styles.css',
+  'ui/src/index.ts',
+  'ui/vendor/zcode/LICENSE',
+  'ui/vendor/zcode/NOTICE.md',
+  'ui/vendor/zcode/README.md',
+  'ui/vendor/zcode/shared/package.json',
+  'ui/vendor/zcode/services/package.json',
+  'ui/app/main.tsx',
+  'ui/app/platform.ts',
+  'ui/app/services/accessor.ts',
+  'ui/app/services/mapping.ts',
+  'ui/app/agent/service.ts',
+  'ui/app/agent/snapshot.ts',
+  'ui/app/agent/rows.ts',
+  'ui/app/agent/approval.ts',
+  'ui/app/settings/WitCodeSettingsSection.tsx',
+  'src-tauri/capabilities/default.json',
+  'src-tauri/tauri.conf.json',
+  'crates/engine/src/stream.rs',
+  'src-tauri/src/host.rs',
+]
+for (const path of requiredPaths) {
+  if (!existsSync(absolute(path))) fail(`missing required path: ${path}`)
 }
 
-const webSource = readTree('ui/src/web')
-expectText('web client', webSource, [
-  '/api/session',
-  '只读',
-  '本机',
-  'executionLocation',
-  'fetch',
+// Upstream provenance and untouched upstream style source anchor.
+expectFile('vendor provenance', 'ui/vendor/zcode/README.md', [
+  'a4b4445141eb7d3b3e99eada9292775383bfc44e',
+  'Apache-2.0',
 ])
-const webPresentation = `${webHtml ?? ''}\n${webSource ?? ''}`
-expectText('web theme', webPresentation, ['prefers-color-scheme'])
-expectText('web responsive', webPresentation, ['@media'])
-expectAbsent('web read-only shape', readTree('ui/src/web', { productionOnly: true }) ?? '', [
-  '/api/intent',
-  '/api/execute',
-  'invoke(',
-  '@tauri-apps',
+expectFile('upstream styles', 'ui/src/styles.css', [
+  '@source "../node_modules/streamdown',
+])
+expectFile('decision baseline', 'data/decisions/0024-zcode-rust-baseline.md', [
+  'ZCode',
+  'Rust',
+  'IServiceAccessor',
+  'IPlatformService',
 ])
 
-expectTreeText('core web assets', 'crates/core/src/web', [
-  'WEB_INDEX_FILE',
-  '"web.html"',
-  'ShareAssets',
-  'read_asset',
+// Desktop entry: real Tauri services/platform, no disabled startup gates.
+expectFile('desktop entry', 'ui/app/main.tsx', [
+  'AppErrorBoundary',
+  'ZCodeIntlProvider',
+  'Root',
+  'createWitCodePlatform',
+  'getWitCodeServices',
+  'initialWorkspacePurpose',
+  'allowOpenWorkspace',
+  'isDesktop',
 ])
-expectTreeText('core web serving', 'crates/core/src/web', [
-  'SPA_CSP',
-  "script-src 'self'",
-  "connect-src 'self'",
-  'Route::Asset',
-  'index_html',
-  'render_session_html',
+expectAbsent('desktop entry', 'ui/app/main.tsx', [
+  'restoreSession={false}',
+  'allowOpenWorkspace={false}',
+  'placeholderServices',
+  'placeholderPlatform',
 ])
-expectAbsent(
-  'core web read-only shape',
-  readTree('crates/core/src/web', { productionOnly: true }) ?? '',
-  ['/api/intent', '/api/execute', 'Some("intent")', 'Some("execute")'],
-)
+expectFile('tauri platform', 'ui/app/platform.ts', [
+  'IPlatformService',
+  '@tauri-apps/api/window',
+  'getDeviceId',
+  'onOAuthCallback',
+  'notifyRendererReady',
+  'syncWindowUnreadCount',
+])
+expectFile('settings section', 'ui/app/settings/WitCodeSettingsSection.tsx', [
+  'witcode-settings-section',
+  'witcode-secret-status',
+  'witcode-secret-init',
+  'witcode-secret-unlock',
+  'witcode-secret-lock',
+  'witcode-streaming-toggle',
+  'witcode-max-steps',
+  'witcode-budget',
+  'witcode-workspace-root',
+  'witcode-save-settings',
+])
+expectTree('Tauri shell services', 'ui/app/services', [
+  'settings_get',
+  'settings_save',
+  'secrets_initialize',
+  'secrets_unlock',
+  'secrets_set_api_key',
+  'zcode_workspace_ensure',
+  'zcode_fs_readdir',
+  'taskGroupService',
+  'settingsSyncService',
+  'providerFamilyDomain',
+  'streamingEnabled',
+])
+expectTree('v4 conversation adapter', 'ui/app/agent', [
+  'helloConversationV4',
+  'independentPlanState',
+  'projection_subscribe',
+  'witcode://stream-delta',
+  'witcode://stream-end',
+  'approval_answer',
+  'modelSelection',
+  'sessions-index',
+], { productionOnly: true })
 
-// ---------------------------------------------------------------------------
-// Report
-// ---------------------------------------------------------------------------
+// Host/engine streaming contract must stay non-persistent and host-forwarded.
+expectFile('engine stream sink', 'crates/engine/src/stream.rs', [
+  'pub trait StreamSink',
+  'on_text_delta',
+  'on_tool_args_delta',
+  'on_stream_end',
+])
+expectFile('host stream events', 'src-tauri/src/host.rs', [
+  'witcode://stream-delta',
+  'witcode://stream-end',
+])
+expectFile('approval command', 'src-tauri/src/commands.rs', [
+  'pub fn approval_answer',
+  'parse_approval_decision',
+])
+
+// Tauri ACL/config anchors.
+expectFile('capabilities', 'src-tauri/capabilities/default.json', [
+  'allow-zcode-system-info',
+  'allow-zcode-workspace-ensure',
+  'allow-zcode-fs-readdir',
+  'allow-zcode-fs-stat',
+  'allow-zcode-fs-read-text',
+  'allow-secrets-set-api-key',
+  'allow-approval-answer',
+  'core:window:allow-minimize',
+  'core:window:allow-maximize',
+  'core:window:allow-close',
+])
+expectFile('tauri config', 'src-tauri/tauri.conf.json', [
+  '"frontendDist": "../ui/dist"',
+  '"devUrl": "http://localhost:5173"',
+])
+expectAbsent('tauri config', 'src-tauri/tauri.conf.json', [
+  '../ui/dist/web.html',
+  '../ui/dist/assets',
+])
+
+// Old hand-written facsimile and the web.html multi-page hack stay deleted.
+const removedPaths = [
+  'ui/src/chat',
+  'ui/src/app-shell/AppShell.tsx',
+  'ui/src/settings/RegularSection.tsx',
+  'ui/src/lib/stream.ts',
+  'ui/web.html',
+  'ui/app/placeholderServices.ts',
+  'ui/app/placeholderPlatform.ts',
+]
+for (const path of removedPaths) {
+  if (existsSync(absolute(path))) fail(`removed facsimile path reappeared: ${path}`)
+}
+
 if (failures.length > 0) {
-  const rootLabel = relative(process.cwd(), repoRoot) || repoRoot
-  console.error(`[P19] UI contract check failed (${failures.length}) in ${rootLabel}:`)
-  for (const failure of failures) console.error(`  - ${failure}`)
+  console.error(failures.map((failure) => `[P19] ${failure}`).join('\n'))
   process.exit(1)
 }
-
-console.log('[P19] UI contract check passed')
+console.log('[P19] UI contract guard passed (ZCode upstream baseline).')

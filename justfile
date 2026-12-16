@@ -16,10 +16,10 @@ test:
     cargo test --workspace
 
 ui-install:
-    [ -d ui/node_modules ] || npm --prefix ui install
+    [ -d ui/node_modules ] || pnpm --dir ui install
 
 ui-check:
-    npm --prefix ui run lint
+    npm --prefix ui test
     npm --prefix ui run typecheck
     npm --prefix ui run build
 

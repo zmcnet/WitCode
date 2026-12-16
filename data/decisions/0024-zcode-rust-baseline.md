@@ -43,3 +43,49 @@
 - 桌面端真机验证：启动后呈现 ZCode 原版界面（非仿制），核心会话/聊天/流式/设置/审批操作可用并有错误反馈。
 - Rust 侧原有契约测试与 P20 流式验收保持通过；依赖旧仿制 UI 文件路径/类名的验收脚本更新为针对 ZCode 适配层的等价契约检查。
 - 移除旧仿制 UI 后无悬挂引用、无未使用依赖。
+
+## 5. 实施记录（2026-12-16）
+
+- 基线提交：`8fe754c feat(ui): replace facsimile with ZCode upstream UI baseline`
+  （`ui/src` = ZCode `packages/ui/src` 2230 文件；`ui/vendor/zcode/*` 9 个只读 workspace 包；
+  旧仿制 UI 删除）。构建通过，欢迎页/登录页可在浏览器渲染。
+- 宿主桥接：`b7fc4ff feat(host): add ZCode UI helper commands` 新增
+  `zcode_system_info` / `zcode_workspace_ensure` / `zcode_fs_readdir` / `zcode_fs_stat` /
+  `zcode_fs_read_text`（有界读取、UTF-8 边界、二进制检测），三处 ACL 同步。
+- 适配层：`538635b feat(ui): wire ZCode shell to Tauri Rust backend`
+  - `ui/app/services/**` 实现 `IServiceAccessor`：`settings_get/save`、Provider/模型视图、
+    项目/任务（`session_list` + 本地元数据）、文件（`zcode_fs_*`）、密钥库、系统信息、
+    OAuth/凭据/广播/终端等未实现域显式降级。
+  - `ui/app/agent/**` 实现 ZCode v4 conversation 协议：Hello（含
+    `independentPlanState:true`）、Conversation/sessions-index wire 帧、Rust 投影 → rows、
+    `witcode://stream-delta`/`stream-end` 流式尾行、审批 `pendingInteractions` →
+    `approval_answer`、命令 ACK。
+  - `ui/app/settings/WitCodeSettingsSection.tsx` 挂在 ZCode 设置页「WitCode」分区：
+    密钥库初始化/解锁/锁定、流式输出、最大步数、会话预算、工作区根目录。
+  - 修复首启自动弹出 ZCode 迁移向导（`settingsSyncService` 空发现）、发送后
+    「分组操作失败」常驻 toast（`taskGroupService.read/admit` 空实现）。
+  - Tauri：移除不存在的 `ui/dist/web.html` resources；补齐窗口最大化/最小化/关闭/拖动/
+    全屏权限；`cargo build -p src-tauri` 不再需要 `TAURI_CONFIG` 覆盖。
+- 真机验证（Tauri WebView2 + CDP + 本地 mock OpenAI SSE，数据目录
+  `tmp/zcode-baseline/dev-data`）：
+  - 首启直接进入 ZCode 工作区，无 Welcome、无迁移向导；侧栏显示 `default` 项目与任务。
+  - 设置 → 模型设置可保存 Base URL/API Key；密钥库未解锁时保存 Key 有中文引导；
+    WitCode 分区可初始化/解锁/锁定密钥库并保存运行设置。
+  - 新任务发送、逐词流式、非流式回退（mock 请求 `stream=false`）、工具调用（折叠在
+    「已处理」内，可展开「已读取 README.md」）、`write_file` 审批（允许一次 → 文件落盘）、
+    停止生成、历史任务重开（消息/模型选择恢复）均通过。
+  - 窗口最大化/还原生效；重启后会话历史与侧栏任务仍在。
+
+## 6. 本工作树对 ZCode 上游源码的最小修改
+
+除 `ui/app/**` 适配层外，`ui/src` 只做下述最小接入改动（均记录在此，便于后续同步上游）：
+
+1. `ui/src/styles.css`：Tailwind `@source` 路径从 monorepo 布局改为
+   `../node_modules/streamdown/dist/*.js`。
+2. `ui/src/settings/settingsPageConfig.ts`、`ui/src/lib/settingsNavigation.ts`、
+   `ui/src/SettingsPage.tsx`、`ui/src/settings-search/settingsSearchIndex.ts`：
+   新增 `witcode` 设置分区（基础设置组）及渲染分支；`ui/src/i18n/locales/zh-CN.ts`、
+   `en-US.ts` 增加对应文案 key。
+3. 启动性能优化产生的懒加载/入口调整（见构建记录）。
+
+`ui/vendor/zcode/**` 保持只读，不修改。

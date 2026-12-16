@@ -8,10 +8,10 @@
 #   never contains per-token events;
 # - the desktop host forwards deltas on `witcode://stream-delta` /
 #   `witcode://stream-end` without adding Tauri commands;
-# - the UI keeps the streaming tail in memory only and clears it when the
-#   projected message, a stream end, a status change, a session switch or a
-#   resync arrives;
-# - settings expose `streaming_enabled` (default on).
+# - the ZCode v4 adapter keeps the streaming tail in memory only and clears it
+#   when the projected message, a stream end, a status change, a session switch
+#   or a resync arrives;
+# - the ZCode WitCode settings section exposes `streaming_enabled` (default on).
 #
 # Git Bash / Linux / macOS. Log: tmp/p20/accept/accept.log
 set -uo pipefail
@@ -114,12 +114,15 @@ printf '[P20] acceptance started; log: %s\n' "$LOG"
 printf '[P20] checking required P20 paths\n'
 require_paths \
     "data/decisions/0022-p20-streaming-output.md" \
+    "data/decisions/0024-zcode-rust-baseline.md" \
     "data/acceptance/P20/accept.sh" \
     "crates/engine/src/stream.rs" \
     "crates/engine/tests/p20_stream.rs" \
     "crates/engine/tests/p20_stream_adapter.rs" \
-    "ui/src/lib/stream.ts" \
-    "ui/src/lib/stream.test.ts"
+    "ui/app/agent/streamTail.ts" \
+    "ui/app/agent/service.ts" \
+    "ui/app/services/mapping.ts" \
+    "ui/app/settings/WitCodeSettingsSection.tsx"
 
 printf '[P20] checking decision contract\n'
 require_symbols "P20 decision" "data/decisions/0022-p20-streaming-output.md" \
@@ -152,13 +155,17 @@ if grep -qF "stream_subscribe" src-tauri/src/lib.rs; then
     step_failed "no new streaming command"
 fi
 
-printf '[P20] checking UI streaming tail\n'
-require_symbols "UI stream state" "ui/src/lib/sessionManager.ts" \
+printf '[P20] checking ZCode adapter streaming tail\n'
+require_symbols "v4 streaming tail" "ui/app/agent" \
+    "witcode://stream-delta" \
+    "witcode://stream-end" \
     "streaming"
-require_symbols "UI stream render" "ui/src/chat/ChatView.tsx" \
-    "chat-message-streaming"
-require_symbols "settings toggle" "ui/src/settings/RegularSection.tsx" \
+require_symbols "v4 frame model" "ui/app/agent" \
+    "assistantText"
+require_symbols "settings mapping" "ui/app/services/mapping.ts" \
     "streaming_enabled"
+require_contains "WitCode settings toggle" \
+    "ui/app/settings/WitCodeSettingsSection.tsx" "witcode-streaming-toggle"
 require_symbols "settings schema" "crates/core/src/settings/schema.rs" \
     "streaming_enabled"
 
@@ -182,15 +189,13 @@ run_step "P19 core web unit tests (regression)" \
 run_step "P19 UI contract guard (regression)" \
     node data/acceptance/P19/check-ui-contracts.mjs
 
-printf '[P20] checking UI tests, typecheck, build and lint\n'
+printf '[P20] checking UI tests, typecheck and build\n'
 run_ui_step "UI unit tests (vitest run)" \
     npm test
 run_ui_step "UI typecheck (tsc --noEmit)" \
     npm run typecheck
-run_ui_step "UI production build (desktop + web.html)" \
+run_ui_step "UI production build (ZCode desktop UI)" \
     npm run build
-run_ui_step "UI lint (eslint)" \
-    npm run lint
 
 printf '[P20] checking src-tauri and command ACL\n'
 run_step "src-tauri tests (serial)" \

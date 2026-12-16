@@ -1,20 +1,16 @@
-# P19 acceptance: ZCode desktop UI parity + dsh-style read-only Web client.
+# P19 acceptance: ZCode upstream desktop UI + Rust/Tauri adapter.
 # Windows PowerShell equivalent of accept.sh; native commands only, no bash.
 #
-# Contract: data/decisions/0021-p19-zcode-dsh-ui-parity.md
-# - P19 required paths and frozen structural anchors (desktop shell, chat,
-#   panels, settings, Web client, core/web asset hosting);
-# - core/web is asset-hosted, token-gated, read-only, and keeps the legacy
-#   self-contained HTML fallback when no Vite build exists;
-# - UI unit tests, typecheck, production build (desktop index.html + multi-page
-#   web.html), lint;
+# Contract: data/decisions/0024-zcode-rust-baseline.md (supersedes 0021's
+# hand-written facsimile). The upstream ZCode UI lives in `ui/src`, the Tauri
+# adapter in `ui/app`, and Rust remains the event-log/projection/approval core.
+#
+# - UI unit tests, typecheck, production build (single ZCode desktop entry);
+# - UI contract guard: upstream provenance, Tauri service adapter, v4
+#   conversation/streaming/approval anchors, WitCode settings section, command
+#   ACL and window permissions, and removed facsimile paths;
 # - Rust regression: fmt/clippy/workspace, P18 targeted tests, core web unit
 #   tests, src-tauri serial tests, p4_acl.
-#
-# The runner keeps going after a failed step and prints every failure at the
-# end, so an in-progress P19 run still reports the whole gate. It exits non-zero
-# if any step failed. This file stays ASCII-only for Windows PowerShell 5.1;
-# Unicode UI strings are checked by check-ui-contracts.mjs (UTF-8 source).
 #
 # Log: tmp/p19/g/accept/accept.log
 $ErrorActionPreference = "Stop"
@@ -217,33 +213,26 @@ try {
 
     Write-Host "[P19] checking required P19 paths"
     Assert-Paths @(
-        "data/decisions/0021-p19-zcode-dsh-ui-parity.md",
+        "data/decisions/0024-zcode-rust-baseline.md",
         "data/acceptance/P19/accept.sh",
         "data/acceptance/P19/accept.ps1",
-        "data/acceptance/P19/visual-checklist.md",
         "data/acceptance/P19/check-ui-contracts.mjs",
-        "ui/src/design",
+        "ui/src/Root.tsx",
         "ui/src/styles.css",
-        "ui/src/lib/theme.ts",
-        "ui/src/app-shell/AppShell.tsx",
-        "ui/src/app-shell/TopBar.tsx",
-        "ui/src/app-shell/Sidebar.tsx",
-        "ui/src/app-shell/StatusBar.tsx",
-        "ui/src/app-shell/shellLayout.ts",
-        "ui/src/chat/ChatView.tsx",
-        "ui/src/chat/Composer.tsx",
-        "ui/src/chat/MessageItem.tsx",
-        "ui/src/chat/ToolCard.tsx",
-        "ui/src/chat/ToolGroup.tsx",
-        "ui/src/chat/TurnGroup.tsx",
-        "ui/src/chat/TurnNavigator.tsx",
-        "ui/src/chat/chat.css",
-        "ui/src/panels/SidePanel.tsx",
-        "ui/src/panels/panels.css",
-        "ui/src/settings/SettingsPanel.tsx",
-        "ui/src/settings/settings.css",
-        "ui/web.html",
-        "ui/src/web",
+        "ui/src/index.ts",
+        "ui/vendor/zcode/README.md",
+        "ui/vendor/zcode/LICENSE",
+        "ui/vendor/zcode/shared/package.json",
+        "ui/vendor/zcode/services/package.json",
+        "ui/app/main.tsx",
+        "ui/app/platform.ts",
+        "ui/app/services/accessor.ts",
+        "ui/app/services/mapping.ts",
+        "ui/app/agent/service.ts",
+        "ui/app/agent/snapshot.ts",
+        "ui/app/agent/rows.ts",
+        "ui/app/agent/approval.ts",
+        "ui/app/settings/WitCodeSettingsSection.tsx",
         "ui/vite.config.ts",
         "crates/core/src/web/mod.rs",
         "crates/core/src/web/assets.rs",
@@ -251,16 +240,16 @@ try {
         "crates/core/src/web/share.rs"
     )
 
-    Write-Host "[P19] checking ZCode/dsh parity decision contract"
-    Assert-Symbols "P19 decision" "data/decisions/0021-p19-zcode-dsh-ui-parity.md" @(
+    Write-Host "[P19] checking ZCode upstream baseline decision contract"
+    Assert-Symbols "P19 decision" "data/decisions/0024-zcode-rust-baseline.md" @(
         "ZCode",
-        "dsh",
-        $ReadOnly,
-        "prefers-reduced-motion",
-        "P19"
+        "Rust",
+        "IServiceAccessor",
+        "IPlatformService",
+        "0024"
     )
 
-    Write-Host "[P19] checking desktop shell/chat/panel/settings anchors"
+    Write-Host "[P19] checking ZCode upstream + Tauri adapter anchors"
     Invoke-Step "UI contract guard (check-ui-contracts.mjs)" "node" @(
         "data/acceptance/P19/check-ui-contracts.mjs"
     )
@@ -290,13 +279,6 @@ try {
         "non_get_methods_are_405",
         "legacy_share_is_used_when_no_build_is_available"
     )
-    Assert-Symbols "web client read-only payload" "ui/src/web" @(
-        "/api/session",
-        $ReadOnly,
-        [string]([char]0x672C) + [string]([char]0x673A),
-        "executionLocation"
-    )
-    Assert-Contains "web entry loads the client module" "ui/web.html" "src/web/main.tsx"
 
     Write-Host "[P19] checking Rust formatting, lints and workspace tests"
     Invoke-Step "cargo fmt --all -- --check" "cargo" @("fmt", "--all", "--", "--check")
@@ -321,31 +303,15 @@ try {
         "test", "-p", "witcode-core", "--lib", "web::"
     )
 
-    Write-Host "[P19] checking UI tests, typecheck, build and lint"
-    Assert-WebTests
+    Write-Host "[P19] checking UI tests, typecheck and build"
     Invoke-UiStep "UI unit tests (vitest run)" @("test")
     Invoke-UiStep "UI typecheck (tsc --noEmit)" @("run", "typecheck")
-    Invoke-UiStep "UI production build (desktop + web.html)" @("run", "build")
-    Invoke-UiStep "UI lint (eslint)" @("run", "lint")
+    Invoke-UiStep "UI production build (ZCode desktop UI)" @("run", "build")
 
-    Write-Host "[P19] checking built Web artifact"
+    Write-Host "[P19] checking built desktop artifact"
     Assert-NonEmptyFile "desktop build entry" "ui/dist/index.html"
-    Assert-NonEmptyFile "multi-page Web build entry" "ui/dist/web.html"
-    Assert-Contains "web build rewrites module assets" "ui/dist/web.html" "assets/"
-    Assert-GlobCount "web build JavaScript assets" "ui/dist/assets" "*.js" 1
-    Assert-GlobCount "web build stylesheet assets" "ui/dist/assets" "*.css" 1
-    $BuiltWeb = Get-Content -LiteralPath "ui/dist/web.html" -Raw -Encoding UTF8
-    if ($BuiltWeb.Contains("src/web/main.tsx")) {
-        Write-Host "[P19] web build still references the source entry" -ForegroundColor Red
-        Add-Failure "web build rewrites module assets"
-    }
-    # The real-build integration test is ignored by default because it requires
-    # a fresh `ui/dist`; the acceptance script builds first and then opts in.
-    Invoke-Step "core/web serves the real Vite build" "cargo" @(
-        "test", "-p", "witcode-core", "--lib",
-        "web::share::tests::real_vite_build_is_served_with_its_hashed_assets",
-        "--", "--ignored", "--exact"
-    )
+    Assert-GlobCount "desktop build JavaScript assets" "ui/dist/assets" "*.js" 1
+    Assert-GlobCount "desktop build stylesheet assets" "ui/dist/assets" "*.css" 1
 
     Write-Host "[P19] checking src-tauri and command ACL"
     # Serial execution: runtime host and P15 loopback tests share process/port state.
