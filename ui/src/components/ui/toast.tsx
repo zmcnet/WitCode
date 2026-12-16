@@ -2,13 +2,13 @@
  * 轻量 toast 提示
  *
  * 不引入第三方库，用 React portal 渲染到 body，3 秒自动消失。
- * 调用方式：`import { toast } from "@/components/ui/toast"; toast("message");`
+ * 调用方式：`import { toast } from "@/components/ui/toast.js"; toast("message");`
  */
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { CircleCheck, Info, LoaderCircle, TriangleAlert, X } from "lucide-react";
-import { cn } from "../lib/utils";
-import { Progress } from "./progress";
+import { cn } from "@/components/lib/utils.js";
+import { Progress } from "@/components/ui/progress.js";
 
 export type ToastPosition = "top-center" | "top-right" | "bottom-left" | "bottom-center";
 type ToastVariant = "default" | "update" | "source-server-update" | "info" | "warning" | "success";
@@ -269,6 +269,7 @@ function ToastMessage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.durationMs]);
 
+  const isUpdate = item.variant === "update";
   const [title, ...bodyLines] = item.message.split("\n");
   const body = bodyLines.join("\n").trim();
   const dismissWithTransition = () => {
@@ -304,11 +305,11 @@ export function ToastMessageView({
 }: {
   item: ToastItem;
   visible: boolean;
-  isBottom?: boolean | undefined;
-  title?: string | undefined;
-  body?: string | undefined;
-  onAction?: (() => void) | undefined;
-  onDismiss?: (() => void) | undefined;
+  isBottom?: boolean;
+  title?: string;
+  body?: string;
+  onAction?: () => void;
+  onDismiss?: () => void;
 }) {
   const isUpdate = item.variant === "update";
   const isSourceServerUpdate = item.variant === "source-server-update";
@@ -495,19 +496,18 @@ export function toast(message: string, options?: ToastOptions): number {
   const progress = options?.progress;
   const tryAdd = () => {
     if (addToast) {
-      // exactOptionalPropertyTypes：仅写入有值的可选项，避免显式 undefined。
       const item: ToastItem = {
         id,
         message,
         durationMs,
         position,
         variant,
-        ...(actionLabel !== undefined ? { actionLabel } : {}),
-        ...(onAction !== undefined ? { onAction } : {}),
-        ...(dismissible !== undefined ? { dismissible } : {}),
-        ...(dismissLabel !== undefined ? { dismissLabel } : {}),
-        ...(anchorId !== undefined ? { anchorId } : {}),
-        ...(dedupeKey !== undefined ? { dedupeKey } : {}),
+        actionLabel,
+        onAction,
+        dismissible,
+        dismissLabel,
+        anchorId,
+        dedupeKey,
         ...(progress ? { progress } : {}),
       };
       const pendingUpdate = pendingToastUpdates.get(id);

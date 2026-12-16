@@ -1,0 +1,15 @@
+{
+  "name": "@zcode/provider-node",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@zcode/model-option-map": "workspace:*",
+    "@zcode/provider": "workspace:*",
+    "@zcode/shared": "workspace:*",
+    "zod": "4.6.5"
+  }
+}

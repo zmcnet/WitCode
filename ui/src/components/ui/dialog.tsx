@@ -1,13 +1,14 @@
 import * as React from "react";
+import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { cn } from "../lib/utils";
-import { Button } from "./button";
+import { cn } from "../lib/utils.js";
+import { Button } from "./button.js";
 import { XIcon } from "lucide-react";
 
-// WitCode UI 为中文界面；复制时去掉 ZCode 的 i18n 运行时依赖。
 function DialogCloseText() {
-  return <>关闭</>;
+  const { intl } = useZCodeIntl();
+  return intl.formatMessage({ id: "common.close" });
 }
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {

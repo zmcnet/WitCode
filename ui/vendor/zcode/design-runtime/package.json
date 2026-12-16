@@ -1,0 +1,12 @@
+{
+  "name": "@zcode/design-runtime",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "parse5": "7.3.0"
+  }
+}

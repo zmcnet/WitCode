@@ -1,226 +1,397 @@
-import { Input } from '@/components/ui/input'
-import type { Settings } from './types'
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  IMemoryService,
+  IServiceAccessor,
+  ProjectMemoryWorkspaceSummary,
+} from "@zcode/services";
+import { Alert, AlertDescription } from "@/components/ui/alert.js";
+import { Button } from "@/components/ui/button.js";
+import { ServiceProvider } from "@/hooks/useServices.js";
+import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
+import { useSettings, updateSettingsAndRefreshSnapshot } from "@/hooks/useSettingService.js";
+import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { runUserAction, runUserActionAsync } from "@/lib/userActionTelemetry.js";
+import { logger } from "@/logger.js";
 import {
-  AUTO_EXTRACT_LABELS,
-  AUTO_EXTRACT_MODES,
-  MEMORY_SCOPES,
-  MEMORY_SCOPE_LABELS,
-  MEMORY_TOP_K_MAX,
-  memoryPolicyError,
-  type MemoryPolicy,
-  type MemoryScope,
-} from '../memory/types'
-import { clampInteger, clampScore } from './values'
-import {
-  SettingsCheckbox,
-  SettingsError,
-  SettingsGroupCard,
-  SettingsGroupHeading,
-  SettingsHint,
-  SettingsPage,
-  SettingsRow,
-  SettingsSelect,
-  SettingsSwitch,
-  SettingsWarning,
-} from './SettingsUi'
+  SettingsScopeBlockedNotice,
+  resolveSettingsScopeBlock,
+  useSettingsScope,
+  type SettingsScopeDevice,
+} from "@/settings-scope/index.js";
+import { PluginScopeMenu } from "@/settings/PluginScopeMenu.js";
 
-interface MemorySettingsSectionProps {
-  draft: Settings | null
-  updateSettings: (patch: Partial<Settings>) => void
+import { TID_SETTINGS_MEMORY_SWITCH } from "@zcode/shared/test-ids";
+import { Switch } from "@/components/ui/switch.js";
+import {
+  MemorySettingsViewer,
+  type MemoryViewerLoadingState,
+} from "@/settings/MemorySettingsViewer.js";
+import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
+
+interface MemorySettingsPageProps {
+  workspacePath?: string | null;
+  workspaceIdentity?: string | null;
+  isDesktop: boolean;
+  workspaceDisplayNames: readonly string[];
 }
 
-/** Memory policy page: every P14 policy field, unchanged. */
-export function MemorySettingsSection({
-  draft,
-  updateSettings,
-}: MemorySettingsSectionProps) {
-  const policy = draft?.memory_policy ?? null
-  const policyError = policy === null ? null : memoryPolicyError(policy)
+const LOCAL_MEMORY_DEVICE = { kind: "local" } as const;
 
-  const updatePolicy = (patch: Partial<MemoryPolicy>) => {
-    if (draft === null) return
-    updateSettings({
-      memory_policy: { ...draft.memory_policy, ...patch },
-    })
-  }
+export function MemorySettingsPage(props: MemorySettingsPageProps) {
+  const services = useBaseWorkspaceServices();
+  // 手机保留当前 Host 的入口，不挂载桌面设备目录或申请 source-settings attachment。
+  if (props.isDesktop) return <DesktopMemorySettingsPage {...props} />;
+  return (
+    <ServiceProvider services={services}>
+      <MemoryDeviceSettings
+        services={services}
+        device={LOCAL_MEMORY_DEVICE}
+        isDesktop={false}
+        workspaceDisplayNames={props.workspaceDisplayNames}
+      />
+    </ServiceProvider>
+  );
+}
 
-  const toggleScope = (scope: MemoryScope) => {
-    if (policy === null) return
-    const enabled = policy.scopes_enabled.includes(scope)
-    // Keep the serialized order stable regardless of click order.
-    updatePolicy({
-      scopes_enabled: MEMORY_SCOPES.filter((candidate) =>
-        candidate === scope
-          ? !enabled
-          : policy.scopes_enabled.includes(candidate),
-      ),
-    })
-  }
+/** 设备选择与其他配置页同源；开关属于设备，不提供项目级选项。 */
+function DesktopMemorySettingsPage({
+  workspacePath,
+  workspaceIdentity,
+  isDesktop,
+  workspaceDisplayNames,
+}: MemorySettingsPageProps) {
+  const scope = useSettingsScope({ workspacePath, workspaceIdentity });
+  const groups = useMemo(
+    () =>
+      scope.groups
+        .map((group) => ({
+          ...group,
+          options: group.options.filter((option) => option.kind === "user"),
+        }))
+        .filter((group) => group.options.length > 0),
+    [scope.groups],
+  );
+  const blocked = resolveSettingsScopeBlock(scope, true);
+  const user = scope.user.status === "ready" ? scope.user : null;
 
   return (
-    <SettingsPage label="记忆">
-      <div className="flex min-w-0 flex-col gap-3">
-        <SettingsGroupHeading title="记忆策略" />
-        <SettingsGroupCard>
-          {draft === null ? (
-            <div className="px-4 py-3">
-              <SettingsHint>正在加载设置…</SettingsHint>
-            </div>
-          ) : (
-            <>
-              <SettingsRow
-                htmlFor="settings-memory-extract"
-                label="自动抽取"
-                description="off 不抽取；ask 只生成待审核候选；auto 直接写入。"
-                control={
-                  <SettingsSelect
-                    id="settings-memory-extract"
-                    value={draft.memory_policy.auto_extract}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      if (
-                        value === 'off' ||
-                        value === 'ask' ||
-                        value === 'auto'
-                      ) {
-                        updatePolicy({ auto_extract: value })
-                      }
-                    }}
-                  >
-                    {AUTO_EXTRACT_MODES.map((mode) => (
-                      <option key={mode} value={mode}>
-                        {AUTO_EXTRACT_LABELS[mode]}
-                      </option>
-                    ))}
-                  </SettingsSelect>
-                }
-              />
+    <div className="space-y-6">
+      {isDesktop ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <PluginScopeMenu
+            groups={groups}
+            selectedScopeKey={scope.selectedScopeKey}
+            selectedDevice={scope.device}
+            triggerTestId="settings-memory-device-trigger"
+            onScopeKeyChange={scope.setSelectedScopeKey}
+          />
+        </div>
+      ) : null}
+      {blocked ? (
+        <SettingsScopeBlockedNotice state={blocked} device={scope.device} />
+      ) : user ? (
+        // 切换设备时卸载旧投影，防止旧开关、保存错误和 catalog 短暂显示在新设备下。
+        <ServiceProvider services={user.unscopedServices} key={scope.selectedScopeKey}>
+          <MemoryDeviceSettings
+            services={user.unscopedServices}
+            device={scope.device}
+            isDesktop={isDesktop}
+            workspaceDisplayNames={workspaceDisplayNames}
+          />
+        </ServiceProvider>
+      ) : null}
+    </div>
+  );
+}
 
-              <SettingsRow
-                htmlFor="settings-memory-topk"
-                label="注入 top-k"
-                control={
-                  <Input
-                    id="settings-memory-topk"
-                    size="lg"
-                    type="number"
-                    min={1}
-                    max={MEMORY_TOP_K_MAX}
-                    className="w-full tabular-nums"
-                    value={draft.memory_policy.inject_top_k}
-                    onChange={(event) =>
-                      updatePolicy({
-                        inject_top_k: clampInteger(
-                          event.target.value,
-                          draft.memory_policy.inject_top_k,
-                          1,
-                          MEMORY_TOP_K_MAX,
-                        ),
-                      })
-                    }
-                  />
-                }
-              />
+function MemoryDeviceSettings({
+  services,
+  device,
+  isDesktop,
+  workspaceDisplayNames,
+}: {
+  services: IServiceAccessor;
+  device: SettingsScopeDevice;
+  isDesktop: boolean;
+  workspaceDisplayNames: readonly string[];
+}) {
+  const { intl } = useZCodeIntl();
+  const { settings, loading, error, refresh } = useSettings({ services });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const isLocal = device.kind === "local";
+  const onMemoryEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      setSaving(true);
+      setSaveError(null);
+      try {
+        await runUserActionAsync({
+          input: { featureId: "settings.memory", action: "toggle_memory", trigger: "switch" },
+          operation: async () => {
+            // 原先开关固定写 base Host，远端因此无效。整次写入绑定所选设备，不同步本机设置。
+            await updateSettingsAndRefreshSnapshot({
+              settingService: services.settingService,
+              patch: { memoryEnabled: enabled },
+            });
+            if (isLocal) {
+              await services.onboardingRecordService
+                ?.updateRecordPreferences({ memoryEnabled: enabled })
+                .catch((cause: unknown) =>
+                  logger.warn("[memory-settings] 回写引导记录失败", cause),
+                );
+            }
+          },
+          completed: {
+            resultSource: "shared_settings",
+            stateAfter: enabled ? "enabled" : "disabled",
+          },
+          failureStage: "settings_commit",
+        });
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : String(cause);
+        setSaveError(message);
+        logger.warn("[memory-settings] 保存设备记忆开关失败", { device, error: message });
+      } finally {
+        setSaving(false);
+      }
+    },
+    [device, isLocal, services],
+  );
+  const readError = error instanceof Error ? error.message : error ? String(error) : null;
 
-              <SettingsRow
-                htmlFor="settings-memory-score"
-                label="最低召回分"
-                control={
-                  <Input
-                    id="settings-memory-score"
-                    size="lg"
-                    type="number"
-                    min={0}
-                    max={1}
-                    step="0.01"
-                    className="w-full tabular-nums"
-                    value={draft.memory_policy.min_score}
-                    onChange={(event) =>
-                      updatePolicy({
-                        min_score: clampScore(
-                          event.target.value,
-                          draft.memory_policy.min_score,
-                        ),
-                      })
-                    }
-                  />
-                }
-              />
+  return (
+    <div className="space-y-6">
+      {readError || saveError ? (
+        <Alert data-testid="settings-memory-error">
+          <AlertDescription>{readError || saveError}</AlertDescription>
+          {readError ? (
+            <Button variant="outline" onClick={() => void refresh()}>
+              {intl.formatMessage({ id: "common.retry" })}
+            </Button>
+          ) : null}
+        </Alert>
+      ) : null}
+      {!settings && !readError ? (
+        <SettingsScopeBlockedNotice state="connecting" device={device} />
+      ) : settings ? (
+        <MemorySettingsSection
+          memoryEnabled={settings.memoryEnabled === true}
+          memoryService={services.memoryService}
+          onMemoryEnabledChange={onMemoryEnabledChange}
+          disabled={loading || saving || Boolean(readError)}
+          projectMemoryViewerAvailable={isDesktop && isLocal}
+          remoteDevice={!isLocal}
+          workspaceDisplayNames={workspaceDisplayNames}
+        />
+      ) : null}
+    </div>
+  );
+}
 
-              <SettingsRow
-                htmlFor="settings-memory-review"
-                label="写入前需要人工审核"
-                control={
-                  <SettingsSwitch
-                    id="settings-memory-review"
-                    checked={draft.memory_policy.require_review}
-                    onChange={(event) =>
-                      updatePolicy({ require_review: event.target.checked })
-                    }
-                  />
-                }
-              />
+type MemoryCatalogService = Pick<IMemoryService, "listProjectMemories">;
 
-              <div className="border-t border-border px-4 py-3">
-                <fieldset className="settings-scopes flex min-w-0 flex-col gap-2">
-                  <legend className="px-0 text-ui-base font-medium text-foreground">
-                    启用的作用域
-                  </legend>
-                  <div className="settings-scope-options flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
-                    {MEMORY_SCOPES.map((scope) => (
-                      <label
-                        key={scope}
-                        className="settings-check inline-flex cursor-pointer items-center gap-2 text-ui-base text-foreground"
-                      >
-                        <SettingsCheckbox
-                          checked={draft.memory_policy.scopes_enabled.includes(
-                            scope,
-                          )}
-                          onChange={() => toggleScope(scope)}
-                        />
-                        <span>{MEMORY_SCOPE_LABELS[scope]}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              </div>
+function normalizeWorkspaceDisplayName(value: string): string {
+  const slug = value
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return slug || "project";
+}
 
-              <SettingsRow
-                htmlFor="settings-memory-incognito"
-                label="新会话默认开启 Incognito"
-                control={
-                  <SettingsSwitch
-                    id="settings-memory-incognito"
-                    checked={draft.memory_policy.incognito_default}
-                    onChange={(event) =>
-                      updatePolicy({ incognito_default: event.target.checked })
-                    }
-                  />
-                }
-              />
+function buildWorkspaceDisplayNameMap(names: readonly string[]): ReadonlyMap<string, string> {
+  const matches = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  for (const candidate of names) {
+    const displayName = candidate.trim();
+    const slug = normalizeWorkspaceDisplayName(displayName);
+    if (!displayName || !slug || ambiguous.has(slug)) continue;
+    const existing = matches.get(slug);
+    if (existing && existing !== displayName) {
+      matches.delete(slug);
+      ambiguous.add(slug);
+      continue;
+    }
+    matches.set(slug, displayName);
+  }
+  return matches;
+}
 
-              <div className="flex flex-col gap-2 border-t border-border px-4 py-3">
-                {!draft.memory_policy.require_review &&
-                  draft.memory_policy.auto_extract === 'auto' && (
-                    <SettingsWarning>
-                      自动抽取会跳过审核直接写入记忆；建议保持人工审核，或把自动抽取设为
-                      ask/off。
-                    </SettingsWarning>
-                  )}
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
-                {policyError !== null && (
-                  <SettingsError>{policyError}</SettingsError>
-                )}
+export function MemorySettingsSection({
+  memoryEnabled,
+  memoryService,
+  onMemoryEnabledChange,
+  disabled = false,
+  projectMemoryViewerAvailable,
+  remoteDevice = false,
+  workspaceDisplayNames = [],
+}: {
+  memoryEnabled: boolean;
+  memoryService: MemoryCatalogService;
+  onMemoryEnabledChange: (enabled: boolean) => Promise<void>;
+  disabled?: boolean;
+  projectMemoryViewerAvailable: boolean;
+  remoteDevice?: boolean;
+  workspaceDisplayNames?: readonly string[];
+}) {
+  const { intl } = useZCodeIntl();
+  const catalogRequestIdRef = useRef(0);
+  const [catalogState, setCatalogState] = useState<MemoryViewerLoadingState>("idle");
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [workspaces, setWorkspaces] = useState<ProjectMemoryWorkspaceSummary[]>([]);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
 
-                <SettingsHint>
-                  项目/工作区记忆按 scope key 隔离；未信任工作区不读不写。
-                  遗忘为软删除，审计事件保留。
-                </SettingsHint>
-              </div>
-            </>
-          )}
-        </SettingsGroupCard>
-      </div>
-    </SettingsPage>
-  )
+  const refreshCatalog = useCallback(async (): Promise<ProjectMemoryWorkspaceSummary[] | null> => {
+    const requestId = catalogRequestIdRef.current + 1;
+    catalogRequestIdRef.current = requestId;
+    setCatalogState("loading");
+    setCatalogError(null);
+    try {
+      const result = await memoryService.listProjectMemories();
+      if (catalogRequestIdRef.current !== requestId) {
+        return null;
+      }
+      setWorkspaces(result);
+      setCatalogState("ready");
+      return result;
+    } catch (error) {
+      if (catalogRequestIdRef.current !== requestId) {
+        return null;
+      }
+      setWorkspaces([]);
+      setSelectedWorkspaceId(null);
+      setCatalogError(getErrorMessage(error));
+      setCatalogState("error");
+      return null;
+    }
+  }, [memoryService]);
+
+  useEffect(() => {
+    if (memoryEnabled && projectMemoryViewerAvailable) {
+      void refreshCatalog();
+      return;
+    }
+
+    catalogRequestIdRef.current += 1;
+    setCatalogState("idle");
+    setCatalogError(null);
+    setWorkspaces([]);
+    setSelectedWorkspaceId(null);
+  }, [memoryEnabled, projectMemoryViewerAvailable, refreshCatalog]);
+
+  const displayWorkspaces = useMemo(() => {
+    const displayNameBySlug = buildWorkspaceDisplayNameMap(workspaceDisplayNames);
+    const orderBySlug = new Map<string, number>();
+    for (const [index, name] of workspaceDisplayNames.entries()) {
+      const slug = normalizeWorkspaceDisplayName(name);
+      if (!orderBySlug.has(slug)) orderBySlug.set(slug, index);
+    }
+    return workspaces
+      .map((workspace, catalogIndex) => {
+        const slug = normalizeWorkspaceDisplayName(workspace.label);
+        return {
+          catalogIndex,
+          order: orderBySlug.get(slug) ?? Number.POSITIVE_INFINITY,
+          workspace: {
+            ...workspace,
+            label: displayNameBySlug.get(slug) ?? workspace.label,
+          },
+        };
+      })
+      .sort((left, right) => left.order - right.order || left.catalogIndex - right.catalogIndex)
+      .map(({ workspace }) => workspace);
+  }, [workspaceDisplayNames, workspaces]);
+  const selectedWorkspace = useMemo(
+    () => displayWorkspaces.find((workspace) => workspace.id === selectedWorkspaceId),
+    [displayWorkspaces, selectedWorkspaceId],
+  );
+
+  useEffect(() => {
+    const firstWorkspace = displayWorkspaces[0];
+    if (!firstWorkspace) {
+      setSelectedWorkspaceId(null);
+      return;
+    }
+    if (
+      !selectedWorkspaceId ||
+      !displayWorkspaces.some((workspace) => workspace.id === selectedWorkspaceId)
+    ) {
+      setSelectedWorkspaceId(firstWorkspace.id);
+    }
+  }, [displayWorkspaces, selectedWorkspaceId]);
+
+  const handleRefresh = useCallback(async () => {
+    await runUserActionAsync({
+      input: { featureId: "settings.memory", action: "refresh_memory", trigger: "button" },
+      operation: refreshCatalog,
+      completed: { resultSource: "platform_result" },
+      failureStage: "catalog_refresh",
+    });
+  }, [refreshCatalog]);
+
+  return (
+    <div className="space-y-6">
+      <SettingsGroupCard>
+        <SettingsRow
+          searchId="settings.memory.workspaceMemory"
+          label={intl.formatMessage({
+            id: "settings.memory.workspaceMemory",
+          })}
+          description={intl.formatMessage({
+            id: "settings.memoryDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({
+                id: "settings.memory.workspaceMemory",
+              })}
+              checked={memoryEnabled}
+              disabled={disabled}
+              data-testid={TID_SETTINGS_MEMORY_SWITCH}
+              onCheckedChange={(checked) => {
+                void onMemoryEnabledChange(checked);
+              }}
+            />
+          }
+        />
+      </SettingsGroupCard>
+
+      {!projectMemoryViewerAvailable ? (
+        <div
+          data-testid={remoteDevice ? "settings-memory-remote-details" : undefined}
+          className="rounded-xl border border-dashed border-border bg-transparent px-4 py-8 text-center text-ui-base text-foreground-subtle"
+        >
+          {intl.formatMessage({
+            id: remoteDevice
+              ? "settings.memory.viewer.remoteUnavailable"
+              : "settings.memory.viewer.localOnly",
+          })}
+        </div>
+      ) : !memoryEnabled ? null : (
+        <MemorySettingsViewer
+          catalogError={catalogError}
+          catalogState={catalogState}
+          selectedWorkspace={selectedWorkspace}
+          workspaces={displayWorkspaces}
+          onRefresh={handleRefresh}
+          onScopeKeyChange={(workspaceId) =>
+            runUserAction({
+              input: {
+                featureId: "settings.memory",
+                action: "change_memory_scope",
+                trigger: "select",
+              },
+              operation: () => setSelectedWorkspaceId(workspaceId),
+              completed: { resultSource: "local_commit" },
+              failureStage: "local_commit",
+            })
+          }
+        />
+      )}
+    </div>
+  );
 }

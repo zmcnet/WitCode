@@ -1,8 +1,0 @@
-export { SidePanel } from './SidePanel'
-export type { SidePanelProps } from './SidePanel'
-export { ApprovalsPanel } from './ApprovalsPanel'
-export type { ApprovalsPanelProps } from './ApprovalsPanel'
-export { ActivityPanel } from './ActivityPanel'
-export type { ActivityPanelProps } from './ActivityPanel'
-export { SessionPanel } from './SessionPanel'
-export type { SessionPanelProps } from './SessionPanel'
