@@ -38,15 +38,16 @@ jobs:
             echo "root package.json not found; skipping"
           fi
 
-      - name: Install ui npm dependencies
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+
+      - name: Install ui pnpm dependencies
         shell: bash
         run: |
           if [ -f ui/package.json ]; then
-            if [ -f ui/package-lock.json ]; then
-              npm --prefix ui ci
-            else
-              npm --prefix ui install
-            fi
+            pnpm --dir ui install --frozen-lockfile
           else
             echo "ui/package.json not found; skipping"
           fi
@@ -81,10 +82,14 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-      - name: Install ui npm dependencies
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+
+      - name: Install ui pnpm dependencies
         shell: bash
-        run: |
-          if [ -f ui/package-lock.json ]; then npm --prefix ui ci; else npm --prefix ui install; fi
+        run: pnpm --dir ui install --frozen-lockfile
 
       - name: Build Tauri bundles
         # 显式指定 Windows 目标，避免 bundle.targets="all" 触发不必要的跨平台工具链。
