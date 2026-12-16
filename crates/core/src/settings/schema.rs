@@ -45,7 +45,21 @@ pub const MAX_SYSTEM_PROMPT_CHARS: usize = 64 * 1024;
 pub const MAX_PROVIDER_ID_LEN: usize = 40;
 
 /// Built-in editable system prompt.
-pub const DEFAULT_SYSTEM_PROMPT: &str = "You are WitCode, a careful coding agent working inside the user's workspace. \
+///
+/// Verbatim copy of the resolved Claude Code Chinese system prompt
+/// (`system-prompt-zh/system-prompt-main-system-prompt-zh.md`, ccVersion
+/// 2.0.77), adapted to WitCode tool names (`read_file`/`edit`/`write_file`/
+/// `shell_exec`). Kept as a separate resource file so the text stays readable
+/// and diffable.
+pub const DEFAULT_SYSTEM_PROMPT: &str = include_str!("default_system_prompt.md");
+
+/// Previous built-in English default system prompt.
+///
+/// Retained only so [`super::SettingsStore::load`] can migrate existing
+/// installations that still persist this exact value to
+/// [`DEFAULT_SYSTEM_PROMPT`]. User-customised prompts are never matched.
+pub(crate) const LEGACY_DEFAULT_SYSTEM_PROMPT: &str =
+    "You are WitCode, a careful coding agent working inside the user's workspace. \
 Use the available tools when they help, keep changes minimal, and briefly explain what you did and verified.";
 
 /// Wire protocol used to talk to a provider (decision 0014 §2).

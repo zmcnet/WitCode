@@ -10,12 +10,13 @@ use std::fs;
 use serde_json::json;
 use tempfile::tempdir;
 
+use super::schema::LEGACY_DEFAULT_SYSTEM_PROMPT;
 use super::{
     PricingConfig, ProviderConfig, ProviderProtocol, Settings, SettingsError, SettingsStore,
     DEFAULT_CONTEXT_WINDOW, DEFAULT_COST_CLASS, DEFAULT_MAX_OUTPUT_TOKENS,
     DEFAULT_MAX_STEPS_PER_TURN, DEFAULT_PRICING_CURRENCY, DEFAULT_PRICING_VERSION,
-    DEFAULT_REQUEST_TIMEOUT_SECS, DEFAULT_STREAM_IDLE_TIMEOUT_SECS, MAX_MAX_STEPS_PER_TURN,
-    MIN_MAX_STEPS_PER_TURN, SETTINGS_VERSION,
+    DEFAULT_REQUEST_TIMEOUT_SECS, DEFAULT_STREAM_IDLE_TIMEOUT_SECS, DEFAULT_SYSTEM_PROMPT,
+    MAX_MAX_STEPS_PER_TURN, MAX_SYSTEM_PROMPT_CHARS, MIN_MAX_STEPS_PER_TURN, SETTINGS_VERSION,
 };
 
 fn provider() -> ProviderConfig {
@@ -627,4 +628,79 @@ fn invalid_memory_policy_values_are_rejected() {
     settings.memory_policy.min_score = 0.5;
     settings.memory_policy.inject_top_k = 50;
     settings.validate().expect("boundary values are valid");
+}
+
+// ---------------------------------------------------------------------------
+// Default system prompt (Claude Code Chinese prompt) and legacy migration
+// ---------------------------------------------------------------------------
+
+#[test]
+fn default_and_omitted_system_prompt_use_the_chinese_default() {
+    let settings = Settings::default();
+    assert_eq!(settings.system_prompt, DEFAULT_SYSTEM_PROMPT);
+    settings.validate().expect("default prompt validates");
+
+    let omitted: Settings = serde_json::from_value(json!({})).expect("empty object uses defaults");
+    assert_eq!(omitted.system_prompt, DEFAULT_SYSTEM_PROMPT);
+
+    let len = DEFAULT_SYSTEM_PROMPT.chars().count();
+    assert!(len > 0, "default prompt must not be empty");
+    assert!(
+        len * 4 < MAX_SYSTEM_PROMPT_CHARS,
+        "default prompt ({len} chars) must stay well below the {MAX_SYSTEM_PROMPT_CHARS}-char cap"
+    );
+}
+
+#[test]
+fn default_system_prompt_has_resolved_chinese_sections() {
+    for heading in ["# 语调和风格", "# 专业客观性", "# 工具使用策略"] {
+        assert!(
+            DEFAULT_SYSTEM_PROMPT.contains(heading),
+            "missing heading `{heading}`"
+        );
+    }
+    assert!(
+        !DEFAULT_SYSTEM_PROMPT.contains("${"),
+        "resolved prompt must not contain template placeholders"
+    );
+    for tool in ["read_file", "edit", "write_file", "shell_exec"] {
+        assert!(
+            DEFAULT_SYSTEM_PROMPT.contains(tool),
+            "missing mapped WitCode tool name `{tool}`"
+        );
+    }
+}
+
+#[test]
+fn load_migrates_legacy_default_system_prompt() {
+    let dir = tempdir().expect("tempdir");
+    let store = SettingsStore::new(dir.path());
+
+    let mut value = serde_json::to_value(Settings::default()).expect("serialize settings");
+    value["system_prompt"] = json!(LEGACY_DEFAULT_SYSTEM_PROMPT);
+    write_raw(&store, &value.to_string());
+
+    let loaded = store.load().expect("load migrates legacy prompt");
+    assert_eq!(loaded.system_prompt, DEFAULT_SYSTEM_PROMPT);
+    assert_ne!(loaded.system_prompt, LEGACY_DEFAULT_SYSTEM_PROMPT);
+}
+
+#[test]
+fn load_preserves_custom_system_prompt() {
+    let dir = tempdir().expect("tempdir");
+    let store = SettingsStore::new(dir.path());
+
+    let mut settings = Settings::default();
+    settings.system_prompt = "custom prompt".to_owned();
+    store.save(&settings).expect("save");
+    assert_eq!(store.load().expect("load").system_prompt, "custom prompt");
+
+    // Also for a hand-written file that contains the custom prompt verbatim.
+    let mut value = serde_json::to_value(Settings::default()).expect("serialize settings");
+    value["system_prompt"] = json!("another custom prompt");
+    write_raw(&store, &value.to_string());
+    assert_eq!(
+        store.load().expect("load").system_prompt,
+        "another custom prompt"
+    );
 }

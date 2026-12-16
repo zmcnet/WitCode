@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_json::Value;
 
 use super::error::SettingsError;
-use super::schema::{Settings, SETTINGS_FILE_NAME};
+use super::schema::{
+    Settings, DEFAULT_SYSTEM_PROMPT, LEGACY_DEFAULT_SYSTEM_PROMPT, SETTINGS_FILE_NAME,
+};
 
 /// Keys that legitimately contain `token` without being credentials.
 const NON_SECRET_TOKEN_KEYS: [&str; 3] = ["max_input_tokens", "max_output_tokens", "max_tokens"];
@@ -77,6 +79,13 @@ impl SettingsStore {
                 message: err.to_string(),
             })?;
         settings.normalize();
+        // One-time migration: installations that only ever persisted the old
+        // built-in English default move to the new default prompt. Any other
+        // value (including another built-in-era prompt or a custom prompt) is
+        // preserved verbatim.
+        if settings.system_prompt == LEGACY_DEFAULT_SYSTEM_PROMPT {
+            settings.system_prompt = DEFAULT_SYSTEM_PROMPT.to_owned();
+        }
         settings.validate()?;
         Ok(settings)
     }
