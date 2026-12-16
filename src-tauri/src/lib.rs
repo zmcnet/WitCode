@@ -21,8 +21,9 @@ use witcode_core::projection::{ProjectionMessage, Snapshot, UserIntent};
 use witcode_core::settings::Settings;
 
 use commands::{
-    MemoryCandidateView, MemoryPolicyInput, MemoryPolicyView, MemoryRecallView, MemoryRecordInput,
-    MemoryRecordView, PartnerPanelView, PartnerProfileView, SecretsStatusView, SettingsView,
+    FileEntryView, FileStatView, FileTextSliceView, MemoryCandidateView, MemoryPolicyInput,
+    MemoryPolicyView, MemoryRecallView, MemoryRecordInput, MemoryRecordView, PartnerPanelView,
+    PartnerProfileView, SecretsStatusView, SettingsView, SystemInfoView, WorkspaceEnsureView,
 };
 use host::ProviderTestView;
 use runtime_host::{
@@ -664,6 +665,48 @@ fn runtime_ingest_signal(
     commands::runtime_ingest_signal(state, runtime_id, source, status, rule_id, evidence)
 }
 
+// ZCode UI adapter commands. Thin wrappers keep `p4_acl.rs`'s annotated set in
+// sync with the dispatch table; argument names are sent camelCase by the UI.
+
+/// Returns desktop shell facts (`homedir`, `platform`).
+#[tauri::command]
+fn zcode_system_info() -> SystemInfoView {
+    commands::zcode_system_info()
+}
+
+/// Ensures `<data_root>/workspaces/default` exists.
+#[tauri::command]
+fn zcode_workspace_ensure(state: State<'_, DesktopState>) -> Result<WorkspaceEnsureView, String> {
+    commands::zcode_workspace_ensure(state)
+}
+
+/// Lists one directory (non-recursive, dotfiles hidden by default).
+#[tauri::command]
+fn zcode_fs_readdir(
+    state: State<'_, DesktopState>,
+    path: String,
+    include_hidden: Option<bool>,
+) -> Result<Vec<FileEntryView>, String> {
+    commands::zcode_fs_readdir(state, path, include_hidden)
+}
+
+/// Stats one path (follows symlinks).
+#[tauri::command]
+fn zcode_fs_stat(state: State<'_, DesktopState>, path: String) -> Result<FileStatView, String> {
+    commands::zcode_fs_stat(state, path)
+}
+
+/// Reads a bounded UTF-8 slice of one regular file.
+#[tauri::command]
+fn zcode_fs_read_text(
+    state: State<'_, DesktopState>,
+    path: String,
+    offset: Option<u64>,
+    length: Option<u64>,
+) -> Result<FileTextSliceView, String> {
+    commands::zcode_fs_read_text(state, path, offset, length)
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -748,7 +791,12 @@ pub fn run() {
             runtime_resume,
             runtime_pin,
             runtime_set_native_session_ref,
-            runtime_ingest_signal
+            runtime_ingest_signal,
+            zcode_system_info,
+            zcode_workspace_ensure,
+            zcode_fs_readdir,
+            zcode_fs_stat,
+            zcode_fs_read_text
         ])
         .run(tauri::generate_context!())
         .expect("error while running WitCode");

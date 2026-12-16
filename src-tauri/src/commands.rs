@@ -4,6 +4,11 @@
 //! Every command returns a readable error string; the UI surfaces it verbatim.
 //! None of these commands returns an API key: only "configured" provider ids.
 
+use std::fs::{self, File};
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::State;
@@ -1519,6 +1524,800 @@ pub fn parse_approval_decision(
         }),
         "abort" => Ok(ApprovalDecision::Abort),
         other => Err(format!("未知的审批决定：{other}")),
+    }
+}
+
+// ZCode UI adapter helpers. They are read-only workspace/filesystem probes
+// plus creating the default workspace directory; none of them exposes or
+// mutates session state.
+
+/// Returned by `zcode_system_info`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemInfoView {
+    pub homedir: String,
+    pub platform: String,
+}
+
+/// Returned by `zcode_workspace_ensure`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceEnsureView {
+    pub path: String,
+    pub created: bool,
+}
+
+/// One directory entry returned by `zcode_fs_readdir`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileEntryView {
+    pub name: String,
+    pub path: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub is_symbolic_link: bool,
+}
+
+/// Metadata returned by `zcode_fs_stat`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileStatView {
+    pub path: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mtime_ms: Option<u64>,
+}
+
+/// Bounded text slice returned by `zcode_fs_read_text`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileTextSliceView {
+    pub path: String,
+    pub content: String,
+    pub offset: u64,
+    pub bytes_read: u64,
+    pub total_bytes: u64,
+    pub truncated: bool,
+    pub is_binary: bool,
+}
+
+/// Default bounded read window for one text slice (256 KiB).
+const MAX_READ_BYTES: u64 = 256 * 1024;
+/// Hard cap for any single text slice request (1 MiB).
+const MAX_READ_HARD_LIMIT_BYTES: u64 = 1024 * 1024;
+
+fn platform_name() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "windows"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        "macos"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "linux"
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        "unknown"
+    }
+}
+
+fn non_empty_env(key: &str) -> Option<String> {
+    std::env::var_os(key)
+        .filter(|value| !value.is_empty())
+        .map(|value| PathBuf::from(value).display().to_string())
+}
+
+#[allow(deprecated)]
+fn fallback_home_dir() -> Option<PathBuf> {
+    std::env::home_dir()
+}
+
+fn home_directory() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(value) = non_empty_env("USERPROFILE") {
+            return value;
+        }
+        if let Some(drive) = non_empty_env("HOMEDRIVE") {
+            if let Some(path) = non_empty_env("HOMEPATH") {
+                return format!("{drive}{path}");
+            }
+        }
+        if let Some(value) = non_empty_env("HOME") {
+            return value;
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(value) = non_empty_env("HOME") {
+            return value;
+        }
+    }
+    fallback_home_dir()
+        .map(|path| path.display().to_string())
+        .unwrap_or_default()
+}
+
+fn system_info() -> SystemInfoView {
+    SystemInfoView {
+        homedir: home_directory(),
+        platform: platform_name().to_owned(),
+    }
+}
+
+/// Returns desktop shell facts (home directory and platform name).
+pub fn zcode_system_info() -> SystemInfoView {
+    system_info()
+}
+
+fn ensure_workspace_dir(root: &Path) -> Result<WorkspaceEnsureView, String> {
+    let dir = root.join("workspaces").join("default");
+    let existed = dir.is_dir();
+    fs::create_dir_all(&dir)
+        .map_err(|err| format!("创建工作区目录失败（{}）：{err}", dir.display()))?;
+    Ok(WorkspaceEnsureView {
+        path: dir.display().to_string(),
+        created: !existed,
+    })
+}
+
+/// Creates `<data_root>/workspaces/default` when missing.
+pub fn zcode_workspace_ensure(
+    state: State<'_, DesktopState>,
+) -> Result<WorkspaceEnsureView, String> {
+    ensure_workspace_dir(state.data_root())
+}
+
+fn map_path_error(
+    action: &str,
+    not_found: &str,
+    denied: &str,
+    path: &str,
+    err: &std::io::Error,
+) -> String {
+    match err.kind() {
+        std::io::ErrorKind::NotFound => format!("{not_found}：{path}"),
+        std::io::ErrorKind::PermissionDenied => format!("{denied}：{path}"),
+        _ => format!("{action}（{path}）：{err}"),
+    }
+}
+
+fn readdir_view(path: &str, include_hidden: bool) -> Result<Vec<FileEntryView>, String> {
+    if path.trim().is_empty() {
+        return Err("目录路径不能为空".to_owned());
+    }
+    let reader = fs::read_dir(path).map_err(|err| {
+        map_path_error("读取目录失败", "目录不存在", "没有权限读取目录", path, &err)
+    })?;
+    let mut entries = Vec::new();
+    for entry in reader {
+        let entry = entry.map_err(|err| format!("读取目录项失败（{path}）：{err}"))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !include_hidden && name.starts_with('.') {
+            continue;
+        }
+        let entry_path = entry.path();
+        let link_meta = fs::symlink_metadata(&entry_path)
+            .map_err(|err| format!("读取目录项信息失败（{}）：{err}", entry_path.display()))?;
+        let is_symlink = link_meta.file_type().is_symlink();
+        let is_dir = if is_symlink {
+            // `symlink_metadata` never follows links; consult the target only
+            // to classify the entry for navigation. Broken links count as files.
+            fs::metadata(&entry_path)
+                .map(|meta| meta.is_dir())
+                .unwrap_or(false)
+        } else {
+            link_meta.is_dir()
+        };
+        entries.push(FileEntryView {
+            name,
+            path: entry_path.display().to_string(),
+            kind: if is_dir {
+                "directory".to_owned()
+            } else {
+                "file".to_owned()
+            },
+            is_symbolic_link: is_symlink,
+        });
+    }
+    entries.sort_by(|left, right| {
+        let left_dir = left.kind == "directory";
+        let right_dir = right.kind == "directory";
+        right_dir
+            .cmp(&left_dir)
+            .then_with(|| left.name.to_lowercase().cmp(&right.name.to_lowercase()))
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    Ok(entries)
+}
+
+/// Lists one directory (non-recursive); dot-prefixed entries are hidden unless
+/// `include_hidden` is true. Special files (sockets/devices) are reported as
+/// `"file"`; symlinks are flagged without following them for the flag.
+pub fn zcode_fs_readdir(
+    _state: State<'_, DesktopState>,
+    path: String,
+    include_hidden: Option<bool>,
+) -> Result<Vec<FileEntryView>, String> {
+    readdir_view(&path, include_hidden.unwrap_or(false))
+}
+
+fn stat_view(path: &str) -> Result<FileStatView, String> {
+    if path.trim().is_empty() {
+        return Err("路径不能为空".to_owned());
+    }
+    let metadata = fs::metadata(path).map_err(|err| {
+        map_path_error(
+            "读取路径信息失败",
+            "路径不存在",
+            "没有权限访问路径",
+            path,
+            &err,
+        )
+    })?;
+    let kind = if metadata.is_dir() {
+        "directory"
+    } else {
+        "file"
+    };
+    let size = if metadata.is_file() {
+        Some(metadata.len())
+    } else {
+        None
+    };
+    let mtime_ms = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .and_then(|duration| u64::try_from(duration.as_millis()).ok());
+    Ok(FileStatView {
+        path: path.to_owned(),
+        kind: kind.to_owned(),
+        size,
+        mtime_ms,
+    })
+}
+
+/// Stats one path (follows symlinks); `size` is only present for files.
+pub fn zcode_fs_stat(
+    _state: State<'_, DesktopState>,
+    path: String,
+) -> Result<FileStatView, String> {
+    stat_view(&path)
+}
+
+fn is_utf8_continuation(byte: u8) -> bool {
+    (byte & 0xC0) == 0x80
+}
+
+fn utf8_lead_len(byte: u8) -> Option<usize> {
+    match byte {
+        0x00..=0x7F => Some(1),
+        0xC2..=0xDF => Some(2),
+        0xE0..=0xEF => Some(3),
+        0xF0..=0xF4 => Some(4),
+        _ => None,
+    }
+}
+
+/// Advances `offset` to the next UTF-8 scalar boundary when it points inside a
+/// multi-byte character; otherwise returns `offset` unchanged.
+fn align_offset_to_char_boundary(
+    file: &mut File,
+    offset: u64,
+    total_bytes: u64,
+) -> Result<u64, std::io::Error> {
+    if offset == 0 || offset >= total_bytes {
+        return Ok(offset);
+    }
+    let back = offset.min(3);
+    let window_start = offset - back;
+    let window_len = (back + 1) as usize;
+    let mut window = [0u8; 4];
+    file.seek(SeekFrom::Start(window_start))?;
+    file.read_exact(&mut window[..window_len])?;
+    if !is_utf8_continuation(window[window_len - 1]) {
+        return Ok(offset);
+    }
+    let mut lead_index = None;
+    for index in (0..window_len - 1).rev() {
+        if !is_utf8_continuation(window[index]) {
+            lead_index = Some(index);
+            break;
+        }
+    }
+    let Some(lead_index) = lead_index else {
+        return Ok(offset);
+    };
+    let Some(expected) = utf8_lead_len(window[lead_index]) else {
+        return Ok(offset);
+    };
+    let bytes_into_char = (window_len - 1 - lead_index) as u64;
+    if expected as u64 <= bytes_into_char {
+        return Ok(offset);
+    }
+    let aligned = offset.saturating_add(expected as u64 - bytes_into_char);
+    if aligned > total_bytes {
+        return Ok(offset);
+    }
+    Ok(aligned)
+}
+
+fn binary_slice_view(
+    path: &str,
+    offset: u64,
+    bytes_read: u64,
+    total_bytes: u64,
+) -> FileTextSliceView {
+    FileTextSliceView {
+        path: path.to_owned(),
+        content: String::new(),
+        offset,
+        bytes_read,
+        total_bytes,
+        truncated: offset.saturating_add(bytes_read) < total_bytes,
+        is_binary: true,
+    }
+}
+
+fn read_text_view(
+    path: &str,
+    offset: Option<u64>,
+    length: Option<u64>,
+) -> Result<FileTextSliceView, String> {
+    if path.trim().is_empty() {
+        return Err("文件路径不能为空".to_owned());
+    }
+    let metadata = fs::metadata(path).map_err(|err| {
+        map_path_error(
+            "读取文件信息失败",
+            "文件不存在",
+            "没有权限读取文件",
+            path,
+            &err,
+        )
+    })?;
+    if !metadata.is_file() {
+        return Err(format!("不是普通文件：{path}"));
+    }
+    let total_bytes = metadata.len();
+    let requested_offset = offset.unwrap_or(0);
+    let limit = length
+        .unwrap_or(MAX_READ_BYTES)
+        .min(MAX_READ_HARD_LIMIT_BYTES);
+    let mut file = File::open(path).map_err(|err| {
+        map_path_error("打开文件失败", "文件不存在", "没有权限读取文件", path, &err)
+    })?;
+    let effective_offset = align_offset_to_char_boundary(&mut file, requested_offset, total_bytes)
+        .map_err(|err| format!("读取文件失败（{path}）：{err}"))?;
+    file.seek(SeekFrom::Start(effective_offset))
+        .map_err(|err| format!("读取文件失败（{path}）：{err}"))?;
+
+    let read_capacity = limit.min(total_bytes.saturating_sub(effective_offset));
+    let mut bytes = Vec::with_capacity(usize::try_from(read_capacity).unwrap_or(0));
+    if limit > 0 {
+        let mut limited = (&mut file).take(limit);
+        limited
+            .read_to_end(&mut bytes)
+            .map_err(|err| format!("读取文件失败（{path}）：{err}"))?;
+    }
+
+    // A tiny caller-requested length can stop inside the first multi-byte
+    // character. Pull at most the remaining bytes of that scalar (UTF-8
+    // scalars are at most 4 bytes) so the slice makes progress.
+    if limit > 0
+        && limit < 4
+        && !bytes.is_empty()
+        && !bytes.contains(&0u8)
+        && effective_offset.saturating_add(bytes.len() as u64) < total_bytes
+    {
+        let incomplete_first = matches!(
+            std::str::from_utf8(&bytes),
+            Err(err) if err.error_len().is_none() && err.valid_up_to() == 0
+        );
+        if incomplete_first && bytes.len() < 4 {
+            let remaining = (4 - bytes.len()) as u64;
+            let mut extra = Vec::new();
+            (&mut file)
+                .take(remaining)
+                .read_to_end(&mut extra)
+                .map_err(|err| format!("读取文件失败（{path}）：{err}"))?;
+            bytes.extend_from_slice(&extra);
+        }
+    }
+
+    let raw_len = bytes.len() as u64;
+    if bytes.contains(&0u8) {
+        return Ok(binary_slice_view(
+            path,
+            effective_offset,
+            raw_len,
+            total_bytes,
+        ));
+    }
+    let at_eof = effective_offset.saturating_add(raw_len) >= total_bytes;
+    let (valid_len, is_binary) = match std::str::from_utf8(&bytes) {
+        Ok(_) => (bytes.len(), false),
+        Err(err) => {
+            if err.error_len().is_none() && !at_eof {
+                (err.valid_up_to(), false)
+            } else {
+                (0, true)
+            }
+        }
+    };
+    if is_binary {
+        return Ok(binary_slice_view(
+            path,
+            effective_offset,
+            raw_len,
+            total_bytes,
+        ));
+    }
+    let content = match std::str::from_utf8(&bytes[..valid_len]) {
+        Ok(text) => text.to_owned(),
+        Err(_) => {
+            return Ok(binary_slice_view(
+                path,
+                effective_offset,
+                raw_len,
+                total_bytes,
+            ))
+        }
+    };
+    let bytes_read = valid_len as u64;
+    Ok(FileTextSliceView {
+        path: path.to_owned(),
+        content,
+        offset: effective_offset,
+        bytes_read,
+        total_bytes,
+        truncated: effective_offset.saturating_add(bytes_read) < total_bytes,
+        is_binary: false,
+    })
+}
+
+/// Reads a bounded UTF-8 slice of one regular file. NUL bytes or invalid UTF-8
+/// mark the slice as binary with empty content; offsets inside multi-byte
+/// characters advance to the next scalar boundary; incomplete trailing scalars
+/// are deferred to the next read instead of being replaced with U+FFFD.
+pub fn zcode_fs_read_text(
+    _state: State<'_, DesktopState>,
+    path: String,
+    offset: Option<u64>,
+    length: Option<u64>,
+) -> Result<FileTextSliceView, String> {
+    read_text_view(&path, offset, length)
+}
+
+#[cfg(test)]
+mod zcode_tests {
+    use super::*;
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("witcode-zcode-{tag}-{}", uuid::Uuid::now_v7()));
+            fs::create_dir_all(&path).expect("create temp dir");
+            Self(path)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn display(path: &Path) -> String {
+        path.display().to_string()
+    }
+
+    #[test]
+    fn system_info_serializes_contract_fields() {
+        let info = system_info();
+        let value = serde_json::to_value(&info).unwrap();
+        assert!(value["homedir"].is_string());
+        assert_eq!(value["platform"], platform_name());
+        assert!(
+            ["windows", "macos", "linux", "unknown"].contains(&value["platform"].as_str().unwrap())
+        );
+        assert!(value.get("homeDir").is_none());
+    }
+
+    #[test]
+    fn workspace_ensure_creates_once_then_reuses() {
+        let temp = TempDir::new("workspace");
+        let first = ensure_workspace_dir(temp.path()).unwrap();
+        let expected = temp.path().join("workspaces").join("default");
+        assert!(first.created);
+        assert_eq!(PathBuf::from(&first.path), expected);
+        assert!(expected.is_dir());
+
+        let second = ensure_workspace_dir(temp.path()).unwrap();
+        assert!(!second.created);
+        assert_eq!(second.path, first.path);
+
+        let value = serde_json::to_value(&second).unwrap();
+        assert_eq!(value["path"], first.path);
+        assert_eq!(value["created"], false);
+    }
+
+    #[test]
+    fn readdir_filters_hidden_and_sorts_dirs_first_case_insensitive() {
+        let temp = TempDir::new("readdir");
+        fs::create_dir_all(temp.path().join("BetaDir")).unwrap();
+        fs::create_dir_all(temp.path().join("adir")).unwrap();
+        fs::write(temp.path().join("z.txt"), "z").unwrap();
+        fs::write(temp.path().join("A.txt"), "a").unwrap();
+        fs::write(temp.path().join(".hidden"), "h").unwrap();
+
+        let base = display(temp.path());
+        let entries = readdir_view(&base, false).unwrap();
+        let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, vec!["adir", "BetaDir", "A.txt", "z.txt"]);
+        assert_eq!(entries[0].kind, "directory");
+        assert_eq!(entries[1].kind, "directory");
+        assert_eq!(entries[2].kind, "file");
+        assert_eq!(entries[3].kind, "file");
+        assert!(entries.iter().all(|entry| !entry.is_symbolic_link));
+        assert!(entries[0].path.ends_with("adir"));
+
+        let with_hidden = readdir_view(&base, true).unwrap();
+        assert!(with_hidden.iter().any(|entry| entry.name == ".hidden"));
+        let value = serde_json::to_value(&with_hidden[0]).unwrap();
+        for field in ["name", "path", "type", "isSymbolicLink"] {
+            assert!(value.get(field).is_some(), "missing {field}");
+        }
+        assert!(value.get("is_symbolic_link").is_none());
+
+        let missing = temp.path().join("missing-dir");
+        let err = readdir_view(&display(&missing), false).unwrap_err();
+        assert!(err.contains("目录不存在"), "{err}");
+        assert!(err.contains(&display(&missing)), "{err}");
+    }
+
+    #[test]
+    fn readdir_marks_symbolic_links_without_following_flag() {
+        let temp = TempDir::new("symlink");
+        let target = temp.path().join("target.txt");
+        fs::write(&target, "x").unwrap();
+        let link = temp.path().join("link.txt");
+        #[cfg(unix)]
+        let created = std::os::unix::fs::symlink(&target, &link).is_ok();
+        #[cfg(windows)]
+        let created = std::os::windows::fs::symlink_file(&target, &link).is_ok();
+        #[cfg(not(any(unix, windows)))]
+        let created = false;
+        if !created {
+            return;
+        }
+
+        let entries = readdir_view(&display(temp.path()), false).unwrap();
+        let link_entry = entries
+            .iter()
+            .find(|entry| entry.name == "link.txt")
+            .expect("symlink entry");
+        assert!(link_entry.is_symbolic_link);
+        assert_eq!(link_entry.kind, "file");
+        let target_entry = entries
+            .iter()
+            .find(|entry| entry.name == "target.txt")
+            .expect("target entry");
+        assert!(!target_entry.is_symbolic_link);
+    }
+
+    #[test]
+    fn stat_reports_file_directory_and_missing_errors() {
+        let temp = TempDir::new("stat");
+        let file = temp.path().join("sample.txt");
+        fs::write(&file, "hello").unwrap();
+
+        let file_stat = stat_view(&display(&file)).unwrap();
+        assert_eq!(file_stat.path, display(&file));
+        assert_eq!(file_stat.kind, "file");
+        assert_eq!(file_stat.size, Some(5));
+        assert!(file_stat.mtime_ms.is_some());
+        let value = serde_json::to_value(&file_stat).unwrap();
+        assert_eq!(value["type"], "file");
+        assert_eq!(value["size"], 5);
+        assert!(value.get("mtimeMs").is_some());
+        assert!(value.get("mtime_ms").is_none());
+
+        let dir_stat = stat_view(&display(temp.path())).unwrap();
+        assert_eq!(dir_stat.kind, "directory");
+        assert_eq!(dir_stat.size, None);
+        let value = serde_json::to_value(&dir_stat).unwrap();
+        assert!(value.get("size").is_none());
+        assert!(value.get("mtimeMs").is_some());
+
+        let missing = temp.path().join("missing.txt");
+        let err = stat_view(&display(&missing)).unwrap_err();
+        assert!(err.contains("不存在"), "{err}");
+        assert!(err.contains(&display(&missing)), "{err}");
+    }
+
+    #[test]
+    fn read_text_returns_full_utf8_and_offset_slices() {
+        let temp = TempDir::new("read-text");
+        let file = temp.path().join("plain.txt");
+        let text = "hello 世界\n";
+        fs::write(&file, text).unwrap();
+
+        let full = read_text_view(&display(&file), None, None).unwrap();
+        assert_eq!(full.content, text);
+        assert_eq!(full.offset, 0);
+        assert_eq!(full.bytes_read, text.len() as u64);
+        assert_eq!(full.total_bytes, text.len() as u64);
+        assert!(!full.truncated);
+        assert!(!full.is_binary);
+        let value = serde_json::to_value(&full).unwrap();
+        for field in [
+            "path",
+            "content",
+            "offset",
+            "bytesRead",
+            "totalBytes",
+            "truncated",
+            "isBinary",
+        ] {
+            assert!(value.get(field).is_some(), "missing {field}");
+        }
+        assert!(value.get("bytes_read").is_none());
+
+        let digits = temp.path().join("digits.txt");
+        fs::write(&digits, "0123456789").unwrap();
+        let slice = read_text_view(&display(&digits), Some(2), Some(4)).unwrap();
+        assert_eq!(slice.content, "2345");
+        assert_eq!(slice.offset, 2);
+        assert_eq!(slice.bytes_read, 4);
+        assert_eq!(slice.total_bytes, 10);
+        assert!(slice.truncated);
+
+        let end = read_text_view(&display(&digits), Some(6), Some(4)).unwrap();
+        assert_eq!(end.content, "6789");
+        assert_eq!(end.bytes_read, 4);
+        assert!(!end.truncated);
+
+        let past = read_text_view(&display(&digits), Some(50), None).unwrap();
+        assert_eq!(past.content, "");
+        assert_eq!(past.offset, 50);
+        assert_eq!(past.bytes_read, 0);
+        assert!(!past.truncated);
+    }
+
+    #[test]
+    fn read_text_detects_nul_and_invalid_utf8_as_binary() {
+        let temp = TempDir::new("binary");
+        let nul = temp.path().join("nul.bin");
+        fs::write(&nul, [b'A', 0, b'B']).unwrap();
+        let slice = read_text_view(&display(&nul), None, None).unwrap();
+        assert!(slice.is_binary);
+        assert_eq!(slice.content, "");
+        assert_eq!(slice.bytes_read, 3);
+        assert_eq!(slice.total_bytes, 3);
+        assert!(!slice.truncated);
+
+        let invalid = temp.path().join("invalid.bin");
+        fs::write(&invalid, [0xF0, 0x28, 0x8C, 0x28]).unwrap();
+        let slice = read_text_view(&display(&invalid), None, None).unwrap();
+        assert!(slice.is_binary);
+        assert_eq!(slice.content, "");
+
+        let incomplete = temp.path().join("incomplete.bin");
+        fs::write(&incomplete, [0xE4, 0xBD]).unwrap();
+        let slice = read_text_view(&display(&incomplete), None, None).unwrap();
+        assert!(slice.is_binary);
+        assert_eq!(slice.content, "");
+    }
+
+    #[test]
+    fn read_text_handles_multibyte_offsets_and_boundaries() {
+        let temp = TempDir::new("utf8");
+        let file = temp.path().join("utf8.txt");
+        fs::write(&file, "你好世界").unwrap();
+
+        // Offset 1 is inside "你" (bytes 0..3).
+        let slice = read_text_view(&display(&file), Some(1), Some(6)).unwrap();
+        assert_eq!(slice.offset, 3);
+        assert_eq!(slice.content, "好世");
+        assert_eq!(slice.bytes_read, 6);
+        assert_eq!(slice.total_bytes, 12);
+        assert!(slice.truncated);
+        assert!(!slice.content.contains('\u{FFFD}'));
+
+        // A length ending inside "好" must yield the complete prefix only.
+        let head = read_text_view(&display(&file), Some(0), Some(4)).unwrap();
+        assert_eq!(head.offset, 0);
+        assert_eq!(head.content, "你");
+        assert_eq!(head.bytes_read, 3);
+        assert!(head.truncated);
+        assert!(!head.content.contains('\u{FFFD}'));
+
+        let rest = read_text_view(&display(&file), Some(3), Some(9)).unwrap();
+        assert_eq!(rest.offset, 3);
+        assert_eq!(rest.content, "好世界");
+        assert_eq!(rest.bytes_read, 9);
+        assert!(!rest.truncated);
+
+        // Tiny length still yields one whole scalar instead of looping.
+        let tiny = read_text_view(&display(&file), Some(0), Some(2)).unwrap();
+        assert_eq!(tiny.content, "你");
+        assert_eq!(tiny.bytes_read, 3);
+        assert!(tiny.truncated);
+    }
+
+    #[test]
+    fn read_text_enforces_default_and_hard_byte_caps() {
+        let temp = TempDir::new("caps");
+        let big = temp.path().join("big.txt");
+        fs::write(&big, "x".repeat((MAX_READ_BYTES + 16) as usize)).unwrap();
+        let slice = read_text_view(&display(&big), None, None).unwrap();
+        assert_eq!(slice.bytes_read, MAX_READ_BYTES);
+        assert_eq!(slice.content.len() as u64, MAX_READ_BYTES);
+        assert!(slice.truncated);
+
+        let huge = temp.path().join("huge.txt");
+        fs::write(&huge, "y".repeat((MAX_READ_HARD_LIMIT_BYTES + 16) as usize)).unwrap();
+        let slice = read_text_view(
+            &display(&huge),
+            None,
+            Some(MAX_READ_HARD_LIMIT_BYTES + 1024),
+        )
+        .unwrap();
+        assert_eq!(slice.bytes_read, MAX_READ_HARD_LIMIT_BYTES);
+        assert_eq!(slice.content.len() as u64, MAX_READ_HARD_LIMIT_BYTES);
+        assert!(slice.truncated);
+    }
+
+    #[test]
+    fn read_text_rejects_directories_and_missing_files() {
+        let temp = TempDir::new("errors");
+        let err = read_text_view(&display(temp.path()), None, None).unwrap_err();
+        assert!(err.contains("不是普通文件"), "{err}");
+
+        let missing = temp.path().join("missing.txt");
+        let err = read_text_view(&display(&missing), None, None).unwrap_err();
+        assert!(err.contains("不存在"), "{err}");
+        assert!(err.contains(&display(&missing)), "{err}");
+    }
+
+    #[test]
+    fn zcode_commands_are_granted_in_capability() {
+        let raw = include_str!("../capabilities/default.json");
+        let value: Value = serde_json::from_str(raw).expect("capability JSON");
+        let permissions: Vec<&str> = value["permissions"]
+            .as_array()
+            .expect("permissions array")
+            .iter()
+            .map(|entry| entry.as_str().expect("string permission"))
+            .collect();
+        for command in [
+            "zcode_system_info",
+            "zcode_workspace_ensure",
+            "zcode_fs_readdir",
+            "zcode_fs_stat",
+            "zcode_fs_read_text",
+        ] {
+            let expected = format!("allow-{}", command.replace('_', "-"));
+            assert!(
+                permissions.contains(&expected.as_str()),
+                "missing capability permission {expected}"
+            );
+        }
     }
 }
 

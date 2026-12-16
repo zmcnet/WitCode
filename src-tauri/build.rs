@@ -70,6 +70,11 @@ fn main() {
             "runtime_pin",
             "runtime_set_native_session_ref",
             "runtime_ingest_signal",
+            "zcode_system_info",
+            "zcode_workspace_ensure",
+            "zcode_fs_readdir",
+            "zcode_fs_stat",
+            "zcode_fs_read_text",
         ]),
     ))
     .expect("failed to run tauri-build");

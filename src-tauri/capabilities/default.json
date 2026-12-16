@@ -73,6 +73,11 @@
     "allow-runtime-resume",
     "allow-runtime-pin",
     "allow-runtime-set-native-session-ref",
-    "allow-runtime-ingest-signal"
+    "allow-runtime-ingest-signal",
+    "allow-zcode-system-info",
+    "allow-zcode-workspace-ensure",
+    "allow-zcode-fs-readdir",
+    "allow-zcode-fs-stat",
+    "allow-zcode-fs-read-text"
   ]
 }
