@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Textarea } from '../components/ui/textarea'
 import type { ApprovalKind } from './types'
 
 interface RejectionInputProps {
@@ -22,13 +23,16 @@ export function RejectionInput({
   const hintId = useId()
 
   return (
-    <div className="approval-rejection">
-      <label className="approval-field-label" htmlFor={inputId}>
+    <div className="approval-rejection flex min-w-0 flex-col gap-1.5">
+      <label
+        className="approval-field-label text-ui-xs font-medium text-foreground-subtlest"
+        htmlFor={inputId}
+      >
         拒绝理由（可选）
       </label>
-      <textarea
+      <Textarea
         id={inputId}
-        className="approval-rejection-input"
+        className="approval-rejection-input min-h-16 resize-y rounded-lg border-input-border bg-background text-ui-base leading-relaxed placeholder:text-foreground-subtlest"
         value={value}
         rows={3}
         disabled={disabled}
@@ -36,11 +40,14 @@ export function RejectionInput({
         aria-describedby={hintId}
         onChange={(event) => onChange(event.target.value)}
       />
-      <p id={hintId} className="approval-hint">
+      <p
+        id={hintId}
+        className="approval-hint text-ui-xs leading-relaxed text-foreground-subtlest"
+      >
         留空时使用默认拒绝文案“已拒绝，不要重试”。
       </p>
       {kind === 'edit' && (
-        <p className="approval-note approval-note-warn">
+        <p className="approval-note approval-note-warn rounded-md border border-warning/30 bg-warning-surface px-2.5 py-2 text-ui-sm leading-relaxed text-warning-surface-foreground">
           文件未修改：拒绝后不会写入任何改动。
         </p>
       )}

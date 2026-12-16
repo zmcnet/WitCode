@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '../components/lib/utils'
 import { MessageItem } from './MessageItem'
 import { ToolGroup } from './ToolGroup'
 import type { ConversationTurn, TurnItem } from './turns'
@@ -55,7 +56,10 @@ export function TurnGroup({ turn, sessionRunning }: TurnGroupProps) {
 
   return (
     <section
-      className={`chat-turn ${turn.running ? 'chat-turn-running' : ''}`}
+      className={cn(
+        'chat-turn flex min-w-0 flex-col gap-3',
+        turn.running && 'chat-turn-running',
+      )}
       data-turn-key={turn.key}
       data-turn-index={turn.index}
       data-navigable={turn.user !== null ? 'true' : 'false'}
@@ -64,7 +68,9 @@ export function TurnGroup({ turn, sessionRunning }: TurnGroupProps) {
       {turn.user !== null && (
         <MessageItem message={turn.user} running={false} />
       )}
-      {nodes.length > 0 && <div className="chat-turn-body">{nodes}</div>}
+      {nodes.length > 0 && (
+        <div className="chat-turn-body flex min-w-0 flex-col gap-3">{nodes}</div>
+      )}
     </section>
   )
 }

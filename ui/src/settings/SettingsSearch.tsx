@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Search, X } from 'lucide-react'
+import { cn } from '@/components/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 
 export interface SettingsSearchItem<T extends string> {
   id: T
@@ -11,44 +15,6 @@ export interface SettingsSearchItem<T extends string> {
 interface SettingsSearchProps<T extends string> {
   items: readonly SettingsSearchItem<T>[]
   onSelect: (id: T) => void
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M16 16l4 4" />
-    </svg>
-  )
-}
-
-function ClearIcon() {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  )
 }
 
 function normalize(value: string): string {
@@ -137,12 +103,21 @@ export function SettingsSearch<T extends string>({
   return (
     <div
       ref={rootRef}
-      className={`settings-search ${open ? 'is-open' : ''}`}
+      className={cn(
+        'settings-search relative px-3 pb-3 max-lg:flex max-lg:justify-center max-lg:px-2',
+        open &&
+          'is-open max-lg:fixed max-lg:left-[60px] max-lg:top-[72px] max-lg:z-[70] max-lg:w-[280px] max-lg:px-0 max-[760px]:left-[54px] max-[760px]:w-[calc(100vw-68px)]',
+      )}
       data-state={open ? 'open' : 'closed'}
     >
-      <button
+      <Button
         type="button"
-        className="settings-search-trigger"
+        variant="outline"
+        size="icon-lg"
+        className={cn(
+          'settings-search-trigger hidden rounded-xl border-border bg-surface text-foreground-subtle hover:bg-hover hover:text-foreground max-lg:flex',
+          open && 'max-lg:hidden',
+        )}
         aria-label="搜索设置"
         aria-expanded={open}
         onClick={() => {
@@ -150,76 +125,95 @@ export function SettingsSearch<T extends string>({
           else openSearch()
         }}
       >
-        <SearchIcon />
-      </button>
+        <Search className="size-4" aria-hidden="true" />
+      </Button>
 
-      <div className="settings-search-field">
-        <span className="settings-search-icon" aria-hidden="true">
-          <SearchIcon />
-        </span>
-        <input
-          ref={inputRef}
-          type="text"
-          role="searchbox"
-          aria-label="搜索设置"
-          className="settings-search-input"
-          placeholder="搜索设置"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setActive(0)
-          }}
-          onKeyDown={handleKeyDown}
-        />
-        {query.length > 0 && (
-          <button
-            type="button"
-            className="settings-search-clear"
-            aria-label="清空搜索"
-            onClick={() => {
-              setQuery('')
+      <div
+        className={cn(
+          'relative w-full max-lg:hidden',
+          open && 'max-lg:block',
+        )}
+      >
+        <div className="settings-search-field relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground-subtle"
+            aria-hidden="true"
+          />
+          <Input
+            ref={inputRef}
+            type="text"
+            role="searchbox"
+            aria-label="搜索设置"
+            size="lg"
+            className="settings-search-input h-9 rounded-xl border-input-border bg-input pl-9 pr-9 text-ui-base"
+            placeholder="搜索设置"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
               setActive(0)
-              inputRef.current?.focus()
             }}
+            onKeyDown={handleKeyDown}
+          />
+          {query.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="settings-search-clear absolute right-1 top-1/2 -translate-y-1/2 rounded-full text-foreground-subtle"
+              aria-label="清空搜索"
+              onClick={() => {
+                setQuery('')
+                setActive(0)
+                inputRef.current?.focus()
+              }}
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+
+        {needle.length > 0 && (
+          <ul
+            className="settings-search-results absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-y-auto rounded-lg border border-popover-border bg-menu p-1"
+            role="listbox"
+            aria-label="搜索结果"
           >
-            <ClearIcon />
-          </button>
+            {results.length === 0 ? (
+              <li
+                className="settings-search-empty px-2 py-3 text-center text-ui-sm text-foreground-subtle"
+                role="status"
+              >
+                没有匹配的设置项
+              </li>
+            ) : (
+              results.map((item, index) => (
+                <li
+                  key={item.id}
+                  role="option"
+                  aria-selected={index === active}
+                  className={cn(
+                    'settings-search-result flex cursor-pointer flex-col gap-0.5 rounded-md px-2 py-1.5',
+                    index === active
+                      ? 'is-active bg-menu-hover text-foreground'
+                      : 'text-foreground-subtle hover:bg-menu-hover hover:text-foreground',
+                  )}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    select(item.id)
+                  }}
+                >
+                  <span className="settings-search-result-label text-ui-base font-medium">
+                    {item.label}
+                  </span>
+                  <span className="settings-search-result-hint text-ui-xs text-foreground-subtlest">
+                    {item.groupLabel} · {item.hint}
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>
         )}
       </div>
-
-      {needle.length > 0 && (
-        <ul
-          className="settings-search-results"
-          role="listbox"
-          aria-label="搜索结果"
-        >
-          {results.length === 0 ? (
-            <li className="settings-search-empty" role="status">
-              没有匹配的设置项
-            </li>
-          ) : (
-            results.map((item, index) => (
-              <li
-                key={item.id}
-                role="option"
-                aria-selected={index === active}
-                className={`settings-search-result ${
-                  index === active ? 'is-active' : ''
-                }`}
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  select(item.id)
-                }}
-              >
-                <span className="settings-search-result-label">{item.label}</span>
-                <span className="settings-search-result-hint">
-                  {item.groupLabel} · {item.hint}
-                </span>
-              </li>
-            ))
-          )}
-        </ul>
-      )}
     </div>
   )
 }

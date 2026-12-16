@@ -1,4 +1,15 @@
 import { useEffect, useId, useState } from 'react'
+import { KeyRound, X } from 'lucide-react'
+import { cn } from '../components/lib/utils'
+import { Button } from '../components/ui/button'
+import {
+  codeClass,
+  errorBoxClass,
+  fieldLabelClass,
+  hintClass,
+  nativeCheckboxClass,
+  warningAlertClass,
+} from '../panels/fieldStyles'
 import {
   GRANT_OPTIONS,
   normalizeGrantHierarchy,
@@ -77,53 +88,73 @@ export function GrantDialog({
 
   return (
     <div
-      className="plugin-dialog-backdrop"
+      className="plugin-dialog-backdrop fixed inset-0 z-80 flex items-center justify-center bg-black/50 p-6 backdrop-blur-xs"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose()
       }}
     >
       <div
-        className="plugin-dialog"
+        className="plugin-dialog flex max-h-[min(80vh,640px)] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-2xl border border-popover-border bg-popover p-4 text-foreground shadow-xl outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${baseId}-title`}
       >
-        <header className="plugin-dialog-head">
-          <div>
-            <h4 id={`${baseId}-title`} className="plugin-dialog-title">
+        <header className="plugin-dialog-head flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h4
+              id={`${baseId}-title`}
+              className="plugin-dialog-title m-0 flex items-center gap-1.5 text-ui-lg font-medium text-foreground"
+            >
+              <KeyRound
+                className="size-4 text-foreground-subtle"
+                aria-hidden="true"
+              />
               插件授权
             </h4>
-            <code className="plugin-code">{pluginId}</code>
+            <code className={cn('plugin-code', codeClass, 'self-start')}>
+              {pluginId}
+            </code>
           </div>
-          <button
+          <Button
             type="button"
-            className="plugin-link-button"
+            variant="ghost"
+            size="icon-sm"
+            className="plugin-link-button shrink-0"
             aria-label="关闭授权对话框"
             disabled={busy}
             onClick={onClose}
           >
-            关闭
-          </button>
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
         </header>
 
-        <p className="plugin-hint">
+        <p className={cn('plugin-hint', hintClass)}>
           授权只能由你显式开启；权限档位为
           sessions.read ⊂ sessions.write ⊂ sessions.fullAccess。
         </p>
-        <p className="plugin-hint">
+        <p className={cn('plugin-hint', hintClass)}>
           授权会写入本地安装记录，重启后保留；能力范围外的调用仍会被宿主拒绝。
         </p>
 
         {consentRevision > consentedRevision && (
-          <div className="plugin-consent-warning" role="status">
+          <div
+            className={cn(
+              'plugin-consent-warning',
+              warningAlertClass,
+              'block',
+            )}
+            role="status"
+          >
             插件声明已更新：consent revision {consentedRevision} →{' '}
             {consentRevision}。保存即确认新修订。
           </div>
         )}
 
-        <fieldset className="plugin-grant-list">
-          <legend className="plugin-label">可授予能力</legend>
+        <fieldset className="plugin-grant-list flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-surface p-2.5">
+          <legend className={cn('plugin-label px-1', fieldLabelClass)}>
+            可授予能力
+          </legend>
           {GRANT_OPTIONS.map((option) => {
             const checked =
               option.key === 'sessionsRead'
@@ -138,16 +169,29 @@ export function GrantDialog({
                   ? writeDisabled
                   : false
             return (
-              <label key={option.key} className="plugin-grant-option">
+              <label
+                key={option.key}
+                className={cn(
+                  'plugin-grant-option flex items-start gap-2.5 rounded-md px-1.5 py-1.5 transition-colors',
+                  disabled || busy
+                    ? 'cursor-default opacity-70'
+                    : 'cursor-pointer hover:bg-hover',
+                )}
+              >
                 <input
                   type="checkbox"
+                  className={cn('mt-0.5', nativeCheckboxClass)}
                   checked={checked}
                   disabled={disabled || busy}
                   onChange={(event) => toggle(option.key, event.target.checked)}
                 />
-                <span className="plugin-grant-text">
-                  <span className="plugin-grant-label">{option.label}</span>
-                  <span className="plugin-grant-hint">{option.hint}</span>
+                <span className="plugin-grant-text flex min-w-0 flex-col gap-0.5">
+                  <span className="plugin-grant-label text-ui-sm font-medium text-foreground">
+                    {option.label}
+                  </span>
+                  <span className="plugin-grant-hint text-ui-2xs leading-4 text-foreground-subtle">
+                    {option.hint}
+                  </span>
                 </span>
               </label>
             )
@@ -155,28 +199,31 @@ export function GrantDialog({
         </fieldset>
 
         {error !== null && (
-          <div className="plugin-error" role="alert">
+          <div className={cn('plugin-error', errorBoxClass)} role="alert">
             {error}
           </div>
         )}
 
-        <div className="plugin-dialog-actions">
-          <button
+        <div className="plugin-dialog-actions flex justify-end gap-1.5">
+          <Button
             type="button"
-            className="plugin-primary"
+            size="sm"
+            className="plugin-primary h-7 px-3 text-ui-sm"
             disabled={busy}
             onClick={() => onSave(normalizeGrantHierarchy(grants))}
           >
             {busy ? '保存中…' : '保存授权'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="plugin-secondary"
+            variant="outline"
+            size="sm"
+            className="plugin-secondary h-7 px-3 text-ui-sm"
             disabled={busy}
             onClick={onClose}
           >
             取消
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react'
+import { BarChart3, RefreshCw } from 'lucide-react'
+import { cn } from '@/components/lib/utils'
+import { Button } from '@/components/ui/button'
 import type { SessionUsage } from '../app-shell/types'
 import { formatCost, formatTokenCount } from '../panels/panelUtils'
 import { readActiveSessionId } from './share'
 import type { SettingsSessionDataApi } from './sessionDataApi'
+import {
+  SettingsBanner,
+  SettingsCard,
+  SettingsCode,
+  SettingsGroupHeading,
+  SettingsHint,
+  SettingsPage,
+} from './SettingsUi'
 
 interface UsageSectionProps {
   api: SettingsSessionDataApi
@@ -60,14 +71,22 @@ export function UsageSection({ api, sessionId }: UsageSectionProps) {
 
   if (activeSessionId === null) {
     return (
-      <section className="settings-page" aria-label="使用统计">
-        <div className="settings-placeholder" role="status">
-          <h2 className="settings-placeholder-title">暂无活跃会话</h2>
-          <p className="settings-placeholder-hint">
+      <SettingsPage label="使用统计">
+        <div
+          className="settings-placeholder flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card px-4 py-14 text-center"
+          role="status"
+        >
+          <span className="settings-placeholder-mark flex size-10 items-center justify-center rounded-lg bg-surface text-foreground-subtle">
+            <BarChart3 className="size-5" aria-hidden="true" />
+          </span>
+          <h2 className="settings-placeholder-title text-ui-base font-medium text-foreground">
+            暂无活跃会话
+          </h2>
+          <p className="settings-placeholder-hint max-w-md text-ui-sm leading-5 text-foreground-subtle">
             打开一个会话后，这里会显示该会话的 token、成本与轮次统计。
           </p>
         </div>
-      </section>
+      </SettingsPage>
     )
   }
 
@@ -90,84 +109,87 @@ export function UsageSection({ api, sessionId }: UsageSectionProps) {
   }
 
   return (
-    <section className="settings-page" aria-label="使用统计">
-      <div className="settings-card">
-        <div className="settings-card-head">
-          <h2 className="settings-card-title">当前会话用量</h2>
-          <button
-            type="button"
-            className="settings-inline-link"
-            onClick={reloadUsage}
-            disabled={loading}
-          >
-            {loading ? '读取中…' : '刷新'}
-          </button>
-        </div>
-        <p className="settings-hint">
-          会话：<code className="settings-code">{activeSessionId}</code>
-        </p>
-
-        {error !== null && (
-          <div className="settings-banner settings-banner-error" role="alert">
-            <span>读取会话用量失败：{error}</span>
-            <button
+    <SettingsPage label="使用统计">
+      <div className="flex min-w-0 flex-col gap-3">
+        <SettingsGroupHeading
+          title="当前会话用量"
+          action={
+            <Button
               type="button"
-              className="settings-inline-link"
+              variant="outline"
+              size="sm"
               onClick={reloadUsage}
+              disabled={loading}
             >
-              重试
-            </button>
+              <RefreshCw
+                className={cn('size-3.5', loading && 'animate-spin')}
+                aria-hidden="true"
+              />
+              {loading ? '读取中…' : '刷新'}
+            </Button>
+          }
+        />
+        <SettingsCard className="gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-ui-sm text-foreground-subtle">
+            <span>会话：</span>
+            <SettingsCode>{activeSessionId}</SettingsCode>
           </div>
-        )}
 
-        {usage === null && loading && (
-          <p className="settings-hint">正在读取会话用量…</p>
-        )}
+          {error !== null && (
+            <SettingsBanner
+              tone="destructive"
+              role="alert"
+              className="settings-banner-error"
+            >
+              <span className="min-w-0 flex-1">
+                读取会话用量失败：{error}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={reloadUsage}
+              >
+                重试
+              </Button>
+            </SettingsBanner>
+          )}
 
-        {usage !== null && (
-          <>
-            <div className="settings-usage-grid">
-              <div className="settings-usage-item">
-                <span className="settings-usage-label">输入 tokens</span>
-                <span className="settings-usage-value">
-                  {formatTokenCount(usage.inputTokens)}
-                </span>
+          {usage === null && loading && (
+            <SettingsHint>正在读取会话用量…</SettingsHint>
+          )}
+
+          {usage !== null && (
+            <>
+              <div className="settings-usage-grid grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ['输入 tokens', formatTokenCount(usage.inputTokens)],
+                    ['输出 tokens', formatTokenCount(usage.outputTokens)],
+                    ['缓存读取', formatTokenCount(usage.cachedInputTokens)],
+                    ['缓存写入', formatTokenCount(usage.cacheWriteInputTokens)],
+                    ['成本', formatCost(usage)],
+                    ['轮次 / 步数', `${usage.turns} / ${usage.steps}`],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="settings-usage-item flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 bg-surface px-3 py-2.5"
+                  >
+                    <span className="settings-usage-label text-ui-sm text-foreground-subtle">
+                      {label}
+                    </span>
+                    <span className="settings-usage-value text-ui-lg font-semibold tabular-nums text-foreground">
+                      {value}
+                    </span>
+                  </div>
+                ))}
               </div>
-              <div className="settings-usage-item">
-                <span className="settings-usage-label">输出 tokens</span>
-                <span className="settings-usage-value">
-                  {formatTokenCount(usage.outputTokens)}
-                </span>
-              </div>
-              <div className="settings-usage-item">
-                <span className="settings-usage-label">缓存读取</span>
-                <span className="settings-usage-value">
-                  {formatTokenCount(usage.cachedInputTokens)}
-                </span>
-              </div>
-              <div className="settings-usage-item">
-                <span className="settings-usage-label">缓存写入</span>
-                <span className="settings-usage-value">
-                  {formatTokenCount(usage.cacheWriteInputTokens)}
-                </span>
-              </div>
-              <div className="settings-usage-item">
-                <span className="settings-usage-label">成本</span>
-                <span className="settings-usage-value">{formatCost(usage)}</span>
-              </div>
-              <div className="settings-usage-item">
-                <span className="settings-usage-label">轮次 / 步数</span>
-                <span className="settings-usage-value">
-                  {usage.turns} / {usage.steps}
-                </span>
-              </div>
-            </div>
-            <p className="settings-hint">
-              统计来自宿主会话投影，设置页只读。
-            </p>
-          </>
-        )}
+              <SettingsHint>统计来自宿主会话投影，设置页只读。</SettingsHint>
+            </>
+          )}
+        </SettingsCard>
       </div>
-    </section>
+    </SettingsPage>
   )
 }

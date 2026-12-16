@@ -1,5 +1,29 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import {
+  History,
+  MessageSquareText,
+  RefreshCw,
+  Sparkles,
+  Users,
+} from 'lucide-react'
+import { cn } from '../components/lib/utils'
+import { Button } from '../components/ui/button'
+import { Textarea } from '../components/ui/textarea'
 import { formatTimestamp } from '../panels/panelUtils'
+import {
+  chipBaseClass,
+  codeClass,
+  errorAlertClass,
+  fieldLabelClass,
+  ghostActionClass,
+  hintClass,
+  nativeCheckboxClass,
+  nativeSelectClass,
+  neutralChipClass,
+  sectionCardClass,
+  sectionHeaderClass,
+  sectionTitleClass,
+} from '../panels/fieldStyles'
 import { ConsultResultCard } from './ConsultResultCard'
 import {
   partnerErrorMessage,
@@ -18,6 +42,7 @@ import {
   type ProjectionVerbosity,
   type QuorumKind,
 } from './types'
+import { verdictChipClass } from './visuals'
 import './partner.css'
 
 export interface PartnerPanelProps {
@@ -202,73 +227,120 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
   }
 
   return (
-    <div className="partner-panel">
-      <section className="partner-section" aria-labelledby={`${baseId}-list`}>
-        <div className="partner-section-head">
-          <h3 id={`${baseId}-list`} className="partner-section-title">
+    <div className="partner-panel flex min-w-0 flex-col gap-2.5">
+      <section
+        className={cn('partner-section', sectionCardClass)}
+        aria-labelledby={`${baseId}-list`}
+      >
+        <div className={sectionHeaderClass}>
+          <h3
+            id={`${baseId}-list`}
+            className={cn('partner-section-title', sectionTitleClass)}
+          >
+            <Users
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
             伙伴
+            {profiles.length > 0 && (
+              <span className="text-ui-sm font-normal tabular-nums text-foreground-subtle">
+                {profiles.length}
+              </span>
+            )}
           </h3>
-          <button
+          <Button
             type="button"
-            className="partner-link-button"
+            variant="ghost"
+            size="sm"
+            className={cn('partner-link-button', ghostActionClass)}
             onClick={retryProfiles}
             disabled={profilesLoading}
           >
+            <RefreshCw className="size-3" aria-hidden="true" />
             刷新
-          </button>
+          </Button>
         </div>
 
-        {profilesLoading && <p className="partner-hint">正在加载伙伴…</p>}
+        {profilesLoading && (
+          <p className={cn('partner-hint', hintClass)}>正在加载伙伴…</p>
+        )}
         {profilesError !== null && (
-          <div className="partner-error" role="alert">
+          <div className={cn('partner-error', errorAlertClass)} role="alert">
             <span>伙伴列表加载失败：{profilesError}</span>
-            <button
+            <Button
               type="button"
-              className="partner-retry"
+              variant="outline"
+              size="xs"
+              className="partner-retry h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={retryProfiles}
             >
               重试
-            </button>
+            </Button>
           </div>
         )}
         {!profilesLoading && profilesError === null && profiles.length === 0 && (
-          <p className="partner-hint">宿主未配置伙伴。</p>
+          <p className={cn('partner-hint', hintClass)}>宿主未配置伙伴。</p>
         )}
         {profiles.length > 0 && (
-          <ul className="partner-profiles">
+          <ul className="partner-profiles flex min-w-0 flex-col gap-1.5">
             {profiles.map((profile) => (
               <li
                 key={profile.id}
-                className={`partner-profile ${
-                  profile.enabled ? '' : 'partner-profile-disabled'
-                }`}
+                className={cn(
+                  'partner-profile rounded-lg border border-border bg-surface px-2.5 py-2 transition-colors',
+                  profile.enabled
+                    ? 'hover:border-border-hover'
+                    : 'partner-profile-disabled opacity-60',
+                )}
               >
-                <label className="partner-profile-label">
+                <label
+                  className={cn(
+                    'partner-profile-label flex items-start gap-2.5',
+                    profile.enabled ? 'cursor-pointer' : 'cursor-default',
+                  )}
+                >
                   <input
                     type="checkbox"
+                    className={cn('mt-0.5', nativeCheckboxClass)}
                     aria-label={`选择伙伴 ${profile.displayName}`}
                     checked={selected.has(profile.id)}
                     disabled={!profile.enabled || submitting}
                     onChange={() => togglePartner(profile.id)}
                   />
-                  <span className="partner-profile-main">
-                    <span className="partner-profile-head">
-                      <span className="partner-profile-name">
+                  <span className="partner-profile-main flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="partner-profile-head flex min-w-0 items-center gap-1.5">
+                      <span className="partner-profile-name truncate text-ui-sm font-medium text-foreground">
                         {profile.displayName}
                       </span>
                       {!profile.enabled && (
-                        <span className="partner-profile-off">已停用</span>
+                        <span
+                          className={cn(
+                            'partner-profile-off',
+                            chipBaseClass,
+                            neutralChipClass,
+                          )}
+                        >
+                          已停用
+                        </span>
                       )}
                     </span>
                     {profile.description.length > 0 && (
-                      <span className="partner-profile-desc">
+                      <span className="partner-profile-desc text-ui-xs leading-5 text-foreground-subtle">
                         {profile.description}
                       </span>
                     )}
                     {profile.tags.length > 0 && (
-                      <span className="partner-tags">
+                      <span className="partner-tags mt-0.5 flex flex-wrap gap-1">
                         {profile.tags.map((tag) => (
-                          <span key={tag} className="partner-tag">
+                          <span
+                            key={tag}
+                            className={cn(
+                              'partner-tag',
+                              chipBaseClass,
+                              neutralChipClass,
+                              'font-mono',
+                            )}
+                          >
                             {tag}
                           </span>
                         ))}
@@ -282,22 +354,35 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
         )}
       </section>
 
-      <section className="partner-section" aria-labelledby={`${baseId}-form`}>
-        <h3 id={`${baseId}-form`} className="partner-section-title">
+      <section
+        className={cn('partner-section', sectionCardClass)}
+        aria-labelledby={`${baseId}-form`}
+      >
+        <h3
+          id={`${baseId}-form`}
+          className={cn('partner-section-title', sectionTitleClass)}
+        >
+          <MessageSquareText
+            className="size-3.5 text-foreground-subtle"
+            aria-hidden="true"
+          />
           发起咨询
         </h3>
         <form
-          className="partner-form"
+          className="partner-form flex min-w-0 flex-col gap-2.5"
           aria-label="伙伴咨询"
           onSubmit={handleSubmit}
         >
-          <div className="partner-field">
-            <label className="partner-label" htmlFor={`${baseId}-question`}>
+          <div className="partner-field flex min-w-0 flex-col gap-1">
+            <label
+              className={cn('partner-label', fieldLabelClass)}
+              htmlFor={`${baseId}-question`}
+            >
               问题
             </label>
-            <textarea
+            <Textarea
               id={`${baseId}-question`}
-              className="partner-textarea"
+              className="partner-textarea min-h-20 resize-y text-ui-sm"
               rows={4}
               value={question}
               disabled={submitting}
@@ -306,14 +391,17 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
             />
           </div>
 
-          <div className="partner-form-row">
-            <div className="partner-field">
-              <label className="partner-label" htmlFor={`${baseId}-verbosity`}>
+          <div className="partner-form-row grid grid-cols-2 gap-2">
+            <div className="partner-field flex min-w-0 flex-col gap-1">
+              <label
+                className={cn('partner-label', fieldLabelClass)}
+                htmlFor={`${baseId}-verbosity`}
+              >
                 投影详细度
               </label>
               <select
                 id={`${baseId}-verbosity`}
-                className="partner-select"
+                className={cn('partner-select', nativeSelectClass)}
                 value={verbosity}
                 disabled={submitting}
                 onChange={(event) => {
@@ -331,13 +419,16 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
               </select>
             </div>
 
-            <div className="partner-field">
-              <label className="partner-label" htmlFor={`${baseId}-quorum`}>
+            <div className="partner-field flex min-w-0 flex-col gap-1">
+              <label
+                className={cn('partner-label', fieldLabelClass)}
+                htmlFor={`${baseId}-quorum`}
+              >
                 裁决门槛
               </label>
               <select
                 id={`${baseId}-quorum`}
-                className="partner-select"
+                className={cn('partner-select', nativeSelectClass)}
                 value={quorum}
                 disabled={submitting}
                 onChange={(event) => {
@@ -360,33 +451,46 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
             </div>
           </div>
 
-          <p className="partner-hint">
+          <p className={cn('partner-hint', hintClass)}>
             {sessionId === null
               ? '请先打开一个会话再发起咨询。'
               : `已选 ${selected.size} / ${enabledCount} 个伙伴。咨询只返回裁决与证据，不会执行工具或写入工作区。`}
           </p>
 
-          <div className="partner-form-actions">
-            <button
+          <div className="partner-form-actions flex justify-end">
+            <Button
               type="submit"
-              className="partner-primary"
+              size="sm"
+              className="partner-primary h-7 gap-1.5 px-3 text-ui-sm"
               disabled={!canConsult}
             >
-              {submitting ? '咨询中…' : '咨询'}
-            </button>
+              {submitting ? (
+                <>
+                  <Sparkles className="size-3.5" aria-hidden="true" />
+                  咨询中…
+                </>
+              ) : (
+                '咨询'
+              )}
+            </Button>
           </div>
 
           {submitError !== null && (
-            <div className="partner-error" role="alert">
+            <div
+              className={cn('partner-error', errorAlertClass)}
+              role="alert"
+            >
               <span>{submitError}</span>
               {lastInput !== null && !submitting && (
-                <button
+                <Button
                   type="button"
-                  className="partner-retry"
+                  variant="outline"
+                  size="xs"
+                  className="partner-retry h-5 shrink-0 px-1.5 text-ui-2xs"
                   onClick={() => void runConsult(lastInput)}
                 >
                   重试
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -395,10 +499,17 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
 
       {result !== null && (
         <section
-          className="partner-section"
+          className={cn('partner-section', sectionCardClass)}
           aria-labelledby={`${baseId}-latest`}
         >
-          <h3 id={`${baseId}-latest`} className="partner-section-title">
+          <h3
+            id={`${baseId}-latest`}
+            className={cn('partner-section-title', sectionTitleClass)}
+          >
+            <Sparkles
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
             最近一次咨询
           </h3>
           <ConsultResultCard panel={result} />
@@ -406,42 +517,61 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
       )}
 
       <section
-        className="partner-section"
+        className={cn('partner-section', sectionCardClass)}
         aria-labelledby={`${baseId}-history`}
       >
-        <div className="partner-section-head">
-          <h3 id={`${baseId}-history`} className="partner-section-title">
+        <div className={sectionHeaderClass}>
+          <h3
+            id={`${baseId}-history`}
+            className={cn('partner-section-title', sectionTitleClass)}
+          >
+            <History
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
             咨询历史
+            {history.length > 0 && (
+              <span className="text-ui-sm font-normal tabular-nums text-foreground-subtle">
+                {history.length}
+              </span>
+            )}
           </h3>
-          <button
+          <Button
             type="button"
-            className="partner-link-button"
+            variant="ghost"
+            size="sm"
+            className={cn('partner-link-button', ghostActionClass)}
             onClick={retryHistory}
             disabled={historyLoading}
           >
+            <RefreshCw className="size-3" aria-hidden="true" />
             刷新
-          </button>
+          </Button>
         </div>
 
-        {historyLoading && <p className="partner-hint">正在加载咨询历史…</p>}
+        {historyLoading && (
+          <p className={cn('partner-hint', hintClass)}>正在加载咨询历史…</p>
+        )}
         {historyError !== null && (
-          <div className="partner-error" role="alert">
+          <div className={cn('partner-error', errorAlertClass)} role="alert">
             <span>咨询历史加载失败：{historyError}</span>
-            <button
+            <Button
               type="button"
-              className="partner-retry"
+              variant="outline"
+              size="xs"
+              className="partner-retry h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={retryHistory}
             >
               重试
-            </button>
+            </Button>
           </div>
         )}
         {!historyLoading && historyError === null && history.length === 0 && (
-          <p className="partner-hint">本会话暂无咨询记录。</p>
+          <p className={cn('partner-hint', hintClass)}>本会话暂无咨询记录。</p>
         )}
 
         {history.length > 0 && (
-          <ul className="partner-history-list">
+          <ul className="partner-history-list flex min-w-0 flex-col gap-1.5">
             {orderedHistory.map((panel, index) => {
               const key = panelKey(panel, index)
               const open = expanded.has(key)
@@ -451,39 +581,62 @@ export function PartnerPanel({ sessionId, api }: PartnerPanelProps) {
               ).length
               const bodyId = `${baseId}-history-${index}`
               return (
-                <li key={key} className="partner-history-item">
+                <li
+                  key={key}
+                  className="partner-history-item overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-border-hover"
+                >
                   <button
                     type="button"
-                    className="partner-history-row"
+                    className="partner-history-row flex w-full min-w-0 items-center gap-1.5 px-2.5 py-2 text-left outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
                     aria-expanded={open}
                     aria-controls={bodyId}
                     onClick={() => toggleHistory(key)}
                   >
-                    <span className="partner-history-decision">
+                    <span
+                      className={cn(
+                        'partner-history-decision min-w-0 flex-1 truncate font-mono text-ui-xs text-foreground',
+                        codeClass,
+                        'bg-transparent px-0',
+                      )}
+                    >
                       {panel.decisionPointId.length > 0
                         ? panel.decisionPointId
                         : '（无决策点）'}
                     </span>
                     {verdict === null ? (
-                      <span className="partner-verdict partner-verdict-unknown">
+                      <span
+                        className={cn(
+                          'partner-verdict partner-verdict-unknown',
+                          chipBaseClass,
+                          neutralChipClass,
+                        )}
+                      >
                         无结论
                       </span>
                     ) : (
                       <span
-                        className={`partner-verdict partner-verdict-${verdict}`}
+                        className={cn(
+                          'partner-verdict',
+                          `partner-verdict-${verdict}`,
+                          chipBaseClass,
+                          verdictChipClass(verdict),
+                        )}
                       >
                         {PARTNER_VERDICT_LABELS[verdict]}
                       </span>
                     )}
-                    <span className="partner-history-meta">
+                    <span className="partner-history-meta flex-none text-ui-2xs whitespace-nowrap text-foreground-subtle">
                       {okCount}/{panel.envelopes.length} 完成
                     </span>
-                    <span className="partner-history-time">
+                    <span className="partner-history-time flex-none text-ui-2xs whitespace-nowrap text-foreground-subtle">
                       {formatTimestamp(panelTimestamp(panel))}
                     </span>
                   </button>
                   {open && (
-                    <div id={bodyId} className="partner-history-body">
+                    <div
+                      id={bodyId}
+                      className="partner-history-body border-t border-border/50 bg-card p-2.5"
+                    >
                       <ConsultResultCard panel={panel} />
                     </div>
                   )}

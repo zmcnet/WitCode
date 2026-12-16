@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react'
+import { Inbox } from 'lucide-react'
+import { cn } from '../components/lib/utils'
+import { hintClass, sectionTitleClass } from './fieldStyles'
 
 export interface PanelEmptyProps {
   title: string
   hint: string
-  /** Optional 16px glyph; defaults to an empty-circle mark. */
+  /** Optional lucide icon; defaults to the ZCode inbox mark. */
   icon?: ReactNode
+  className?: string
 }
 
 /**
@@ -12,29 +16,25 @@ export interface PanelEmptyProps {
  * hint on the same rhythm as the panel cards so switching tabs does not make
  * the panel jump between different empty layouts.
  */
-export function PanelEmpty({ title, hint, icon }: PanelEmptyProps) {
+export function PanelEmpty({ title, hint, icon, className }: PanelEmptyProps) {
   return (
-    <div className="panel-empty" role="status">
-      <span className="panel-empty-mark" aria-hidden="true">
-        {icon ?? (
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            focusable="false"
-          >
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M8.5 12h7" />
-          </svg>
-        )}
+    <div
+      className={cn(
+        'panel-empty flex min-h-56 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border px-4 py-8 text-center',
+        className,
+      )}
+      role="status"
+    >
+      <span
+        className="panel-empty-mark mb-1 flex size-10 items-center justify-center rounded-xl bg-surface text-foreground-subtle [&_svg]:size-4"
+        aria-hidden="true"
+      >
+        {icon ?? <Inbox />}
       </span>
-      <p className="panel-empty-title">{title}</p>
-      <p className="panel-empty-hint">{hint}</p>
+      <p className={cn('panel-empty-title', sectionTitleClass, 'justify-center')}>
+        {title}
+      </p>
+      <p className={cn('panel-empty-hint max-w-60', hintClass)}>{hint}</p>
     </div>
   )
 }

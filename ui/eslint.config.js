@@ -28,4 +28,12 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // ZCode 复制的 shadcn 基础组件按上游惯例与 variants / 命令式 API 同文件导出
+    // （buttonVariants、toast() 等），不参与 Fast Refresh 组件边界要求。
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 ])

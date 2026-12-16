@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { cn } from '@/components/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   inactiveShareStatus,
   maskShareToken,
@@ -7,6 +10,17 @@ import {
   type ShareApi,
   type ShareStatus,
 } from './share'
+import {
+  SettingsCard,
+  SettingsCode,
+  SettingsError,
+  SettingsField,
+  SettingsGroupHeading,
+  SettingsHint,
+  SettingsPage,
+  SettingsTag,
+  SettingsWarning,
+} from './SettingsUi'
 
 export interface ShareSectionProps {
   sessionId: string | null
@@ -140,114 +154,135 @@ export function ShareSection({ sessionId, api }: ShareSectionProps) {
   const active = status.running
 
   return (
-    <section className="settings-page" aria-label="Web 只读分享">
-      <div className="settings-card">
-        <div className="settings-card-head">
-          <h2 className="settings-card-title">分享状态</h2>
-          <span
-            className={`settings-share-badge ${
-              active ? 'is-active' : 'is-idle'
-            }`}
-          >
-            {loading ? '检查中…' : active ? '运行中' : '未启动'}
-          </span>
-        </div>
-
-        <p className="settings-share-location">
-          <span className="settings-share-location-badge">
-            {status.executionLocation || '本机 · 只读'}
-          </span>
-          仅绑定 127.0.0.1，只提供 GET 只读页面与 /api/session；没有 intent 或执行路由。
-        </p>
-
-        <div className="settings-share-session">
-          <span className="settings-label">目标会话</span>
-          <code className="settings-share-code">{targetSession ?? '未选择会话'}</code>
-        </div>
-
-        {sessionId === null && !active && (
-          <p className="settings-hint">打开会话后才能启动分享。</p>
-        )}
-
-        {active && status.url !== null && (
-          <>
-            <div className="settings-field">
-              <label className="settings-label" htmlFor="settings-share-url">
-                分享 URL
-              </label>
-              <div className="settings-key-row">
-                <input
-                  id="settings-share-url"
-                  className="settings-input"
-                  value={status.url}
-                  readOnly
-                  spellCheck={false}
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small"
-                  onClick={() => void copyUrl(status.url ?? '')}
-                  disabled={status.url === null}
-                >
-                  {copyState === 'copied'
-                    ? '已复制'
-                    : copyState === 'error'
-                      ? '复制失败'
-                      : '复制链接'}
-                </button>
-              </div>
-            </div>
-            <p className="settings-hint">
-              访问 token：<code className="settings-share-code">{maskShareToken(token)}</code>
-              （完整 token 已嵌入 URL，仅接受本机访问）。任何拿到链接的人都能读取该会话，
-              请勿外传；token 只在本进程内存中显示。
-            </p>
-          </>
-        )}
-
-        {active && status.url === null && (
-          <p className="settings-warning" role="status">
-            宿主报告的分享状态缺少 URL；请刷新状态或停止后重新启动。
-          </p>
-        )}
-
-        {error !== null && (
-          <div className="settings-error" role="alert">
-            <span>分享操作失败：{error}</span>
-            <button type="button" className="settings-inline-link" onClick={retry}>
-              重试
-            </button>
+    <SettingsPage label="Web 只读分享">
+      <div className="flex min-w-0 flex-col gap-3">
+        <SettingsGroupHeading
+          title="分享状态"
+          action={
+            <SettingsTag
+              tone={active ? 'success' : 'neutral'}
+              className={cn(
+                'settings-share-badge',
+                active ? 'is-active' : 'is-idle',
+              )}
+            >
+              {loading ? '检查中…' : active ? '运行中' : '未启动'}
+            </SettingsTag>
+          }
+        />
+        <SettingsCard className="gap-4">
+          <div className="settings-share-location flex flex-wrap items-start gap-2 text-ui-sm leading-5 text-foreground-subtle">
+            <SettingsTag
+              tone="info"
+              className="settings-share-location-badge shrink-0"
+            >
+              {status.executionLocation || '本机 · 只读'}
+            </SettingsTag>
+            <span className="min-w-0 flex-1">
+              仅绑定 127.0.0.1，只提供 GET 只读页面与 /api/session；没有 intent
+              或执行路由。
+            </span>
           </div>
-        )}
 
-        <div className="settings-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={sessionId === null || active || busy !== null || loading}
-            onClick={() => void startShare()}
-          >
-            {busy === 'start' ? '启动中…' : '启动分享'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={!active || busy !== null || loading}
-            onClick={() => void stopShare()}
-          >
-            {busy === 'stop' ? '停止中…' : '停止分享'}
-          </button>
-          <button
-            type="button"
-            className="settings-inline-link"
-            disabled={loading || busy !== null}
-            onClick={refreshStatus}
-          >
-            刷新状态
-          </button>
-        </div>
+          <div className="settings-share-session flex flex-wrap items-center gap-2">
+            <span className="text-ui-base font-medium text-foreground">
+              目标会话
+            </span>
+            <SettingsCode className="settings-share-code">
+              {targetSession ?? '未选择会话'}
+            </SettingsCode>
+          </div>
+
+          {sessionId === null && !active && (
+            <SettingsHint>打开会话后才能启动分享。</SettingsHint>
+          )}
+
+          {active && status.url !== null && (
+            <>
+              <SettingsField htmlFor="settings-share-url" label="分享 URL">
+                <div className="settings-key-row flex flex-wrap items-start gap-2">
+                  <Input
+                    id="settings-share-url"
+                    size="lg"
+                    className="min-w-0 flex-1 font-mono text-ui-sm"
+                    value={status.url}
+                    readOnly
+                    spellCheck={false}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => void copyUrl(status.url ?? '')}
+                    disabled={status.url === null}
+                  >
+                    {copyState === 'copied'
+                      ? '已复制'
+                      : copyState === 'error'
+                        ? '复制失败'
+                        : '复制链接'}
+                  </Button>
+                </div>
+              </SettingsField>
+              <SettingsHint>
+                访问 token：
+                <SettingsCode className="settings-share-code">
+                  {maskShareToken(token)}
+                </SettingsCode>
+                （完整 token 已嵌入 URL，仅接受本机访问）。任何拿到链接的人都能读取该会话，
+                请勿外传；token 只在本进程内存中显示。
+              </SettingsHint>
+            </>
+          )}
+
+          {active && status.url === null && (
+            <SettingsWarning>
+              宿主报告的分享状态缺少 URL；请刷新状态或停止后重新启动。
+            </SettingsWarning>
+          )}
+
+          {error !== null && (
+            <SettingsError className="settings-error">
+              <span className="min-w-0 flex-1">
+                分享操作失败：{error}
+              </span>
+              <Button type="button" variant="ghost" size="xs" onClick={retry}>
+                重试
+              </Button>
+            </SettingsError>
+          )}
+
+          <div className="settings-actions flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              disabled={
+                sessionId === null || active || busy !== null || loading
+              }
+              onClick={() => void startShare()}
+            >
+              {busy === 'start' ? '启动中…' : '启动分享'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!active || busy !== null || loading}
+              onClick={() => void stopShare()}
+            >
+              {busy === 'stop' ? '停止中…' : '停止分享'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={loading || busy !== null}
+              onClick={refreshStatus}
+            >
+              刷新状态
+            </Button>
+          </div>
+        </SettingsCard>
       </div>
-    </section>
+    </SettingsPage>
   )
 }

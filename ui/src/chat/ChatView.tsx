@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, LoaderCircle, Sparkles } from 'lucide-react'
 import type { ApprovalDecisionIntent } from '../lib/approvalIntent'
 import type { ChatViewProps } from '../app-shell/types'
 import {
   ApprovalInbox,
   type ApprovalRequestItem,
 } from '../approval'
-import { IconArrowDown, IconSpark } from '../components/icons'
+import { cn } from '../components/lib/utils'
 import { usePrefersReducedMotion } from '../components/usePrefersReducedMotion'
 import { Composer } from './Composer'
 import { MarkdownText } from './markdown'
@@ -37,27 +38,35 @@ function EmptyState({
   onPick: (prompt: string) => void
 }) {
   return (
-    <div className="chat-empty">
-      <div className="chat-empty-mark" aria-hidden="true">
-        W
+    <div className="chat-empty m-auto flex w-full max-w-2xl flex-col items-center justify-center gap-3 px-2 py-10 text-center">
+      <div
+        className="chat-empty-mark mb-1 flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"
+        aria-hidden="true"
+      >
+        <span className="text-ui-xl font-semibold leading-none">W</span>
       </div>
-      <h2 className="chat-empty-title">开始新的对话</h2>
-      <p className="chat-empty-hint">
+      <h2 className="chat-empty-title text-ui-xl font-semibold text-foreground">
+        开始新的对话
+      </h2>
+      <p className="chat-empty-hint max-w-md text-ui-sm leading-relaxed text-foreground-subtle">
         消息只提交给宿主执行，界面只读渲染投影。工具调用与审批会显示在对话中。
       </p>
-      <div className="chat-empty-prompts">
+      <div className="chat-empty-prompts mt-3 flex w-full max-w-md flex-col gap-2">
         {QUICK_PROMPTS.map((prompt) => (
           <button
             key={prompt}
             type="button"
-            className="chat-empty-prompt"
+            className="chat-empty-prompt group flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left text-ui-base text-foreground-subtle shadow-xs transition-colors hover:border-border-hover hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused disabled:pointer-events-none disabled:opacity-50"
             disabled={disabled}
             onClick={() => onPick(prompt)}
           >
-            <span className="chat-empty-prompt-icon" aria-hidden="true">
-              <IconSpark />
+            <span
+              className="chat-empty-prompt-icon inline-flex size-4 shrink-0 items-center justify-center text-foreground-subtlest transition-colors group-hover:text-foreground"
+              aria-hidden="true"
+            >
+              <Sparkles className="size-4" />
             </span>
-            <span>{prompt}</span>
+            <span className="min-w-0 flex-1">{prompt}</span>
           </button>
         ))}
       </div>
@@ -362,82 +371,106 @@ export function ChatView({
   return (
     <section
       ref={viewRef}
-      className={`chat-view ${closed ? 'chat-view-closed' : ''}`}
+      className={cn(
+        'chat-view relative flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground',
+        closed && 'chat-view-closed',
+      )}
       aria-label="对话"
       data-session-id={sessionId}
     >
       <div
-        className="chat-messages"
+        className="chat-messages flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
         ref={scrollRef}
         role="log"
         aria-label="会话消息"
         aria-live="polite"
         onScroll={handleScroll}
       >
-        {messages.length === 0 && approvals.length === 0 ? (
-          <EmptyState disabled={closed} onPick={handlePickPrompt} />
-        ) : (
-          <>
-            {turns.map((turn) => (
-              <TurnGroup
-                key={turn.key}
-                turn={turn}
-                sessionRunning={isRunning}
+        <div className="chat-messages-column mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-4 md:px-6 md:py-6">
+          {messages.length === 0 && approvals.length === 0 ? (
+            <EmptyState disabled={closed} onPick={handlePickPrompt} />
+          ) : (
+            <>
+              {turns.map((turn) => (
+                <TurnGroup
+                  key={turn.key}
+                  turn={turn}
+                  sessionRunning={isRunning}
+                />
+              ))}
+
+              {streaming !== null && hasStreamText && (
+                <div
+                  className="chat-message chat-message-assistant chat-message-streaming mt-4 flex w-full min-w-0 flex-col items-start text-ui-base leading-relaxed text-foreground motion-safe:animate-[chat-message-enter_240ms_ease-out]"
+                  data-streaming="true"
+                  data-turn-id={streaming.turnId}
+                >
+                  <MarkdownText text={streamText} reveal />
+                </div>
+              )}
+
+              {streamTool !== null && (
+                <p
+                  className="chat-stream-tool mt-2 flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-lg border border-border bg-surface px-2.5 py-1.5 text-ui-sm text-foreground-subtle"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <LoaderCircle
+                    className="size-3.5 shrink-0 animate-spin text-foreground-subtlest motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  <span className="chat-stream-tool-label shrink-0">
+                    正在生成工具调用：
+                  </span>
+                  <code className="chat-stream-tool-name max-w-40 shrink-0 truncate font-mono text-ui-sm font-medium text-foreground">
+                    {streamTool.name ?? 'tool'}
+                  </code>{' '}
+                  <span className="chat-stream-tool-args min-w-0 flex-1 truncate font-mono text-ui-sm text-foreground-subtle">
+                    {streamTool.args.length > 200
+                      ? `${streamTool.args.slice(0, 200)}…`
+                      : streamTool.args}
+                  </span>
+                </p>
+              )}
+
+              {visibleMessages.length === 0 && approvals.length === 0 && (
+                <p className="chat-empty-line py-8 text-center text-ui-sm text-foreground-subtlest">
+                  {isRunning ? '正在运行，等待工具结果…' : '暂无消息。'}
+                </p>
+              )}
+
+              {isRunning && !hasStreamText && !finalAssistantLanded && (
+                <div
+                  className="chat-working mt-4 flex w-full items-center gap-2 px-0.5 text-ui-base text-foreground-subtle"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span
+                    className="chat-working-dots inline-flex size-4 shrink-0 items-center justify-center gap-0.5"
+                    aria-hidden="true"
+                  >
+                    <span className="size-1 rounded-full bg-brand motion-safe:animate-[chat-breathe_1.4s_ease-in-out_infinite]" />
+                    <span className="size-1 rounded-full bg-brand motion-safe:animate-[chat-breathe_1.4s_ease-in-out_infinite] [animation-delay:160ms]" />
+                    <span className="size-1 rounded-full bg-brand motion-safe:animate-[chat-breathe_1.4s_ease-in-out_infinite] [animation-delay:320ms]" />
+                  </span>
+                  <span className="chat-working-text animated-gradient-text text-ui-base font-normal">
+                    WitCode 正在工作…
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+
+          {approvals.length > 0 && (
+            <div className="chat-approvals mt-5 flex w-full min-w-0 flex-col gap-2">
+              <ApprovalInbox
+                items={approvals}
+                onAnswer={handleApprovalAnswer}
+                title="待审批"
               />
-            ))}
-
-            {streaming !== null && hasStreamText && (
-              <div
-                className="chat-message chat-message-assistant chat-message-streaming"
-                data-streaming="true"
-                data-turn-id={streaming.turnId}
-              >
-                <MarkdownText text={streamText} reveal />
-              </div>
-            )}
-
-            {streamTool !== null && (
-              <p className="chat-stream-tool" role="status" aria-live="polite">
-                <span className="chat-stream-tool-label">正在生成工具调用：</span>
-                <code className="chat-stream-tool-name">
-                  {streamTool.name ?? 'tool'}
-                </code>{' '}
-                <span className="chat-stream-tool-args">
-                  {streamTool.args.length > 200
-                    ? `${streamTool.args.slice(0, 200)}…`
-                    : streamTool.args}
-                </span>
-              </p>
-            )}
-
-            {visibleMessages.length === 0 && approvals.length === 0 && (
-              <p className="chat-empty-line">
-                {isRunning ? '正在运行，等待工具结果…' : '暂无消息。'}
-              </p>
-            )}
-
-            {isRunning && !hasStreamText && !finalAssistantLanded && (
-              <div className="chat-working" role="status" aria-live="polite">
-                <span className="chat-working-dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                <span>WitCode 正在工作…</span>
-              </div>
-            )}
-          </>
-        )}
-
-        {approvals.length > 0 && (
-          <div className="chat-approvals">
-            <ApprovalInbox
-              items={approvals}
-              onAnswer={handleApprovalAnswer}
-              title="待审批"
-            />
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
 
       <TurnNavigator
@@ -449,12 +482,12 @@ export function ChatView({
       {!following && (
         <button
           type="button"
-          className="chat-jump-bottom"
+          className="chat-jump-bottom inline-flex size-8 items-center justify-center rounded-full border border-input-border bg-input text-foreground-subtle shadow-md transition-colors hover:border-border-hover hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
           aria-label="回到底部"
+          title="回到底部"
           onClick={handleJumpToBottom}
         >
-          <IconArrowDown />
-          <span>回到底部</span>
+          <ArrowDown className="size-4" aria-hidden="true" />
         </button>
       )}
 

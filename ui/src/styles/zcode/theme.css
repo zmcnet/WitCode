@@ -1,0 +1,312 @@
+/*
+ * ZCode 设计基础层 —— Tailwind v4 主题映射与自定义 variants。
+ * 来源：ZCode v4.0.0 packages/ui/src/styles.css（Apache-2.0）与 shadcn/tailwind.css（MIT）。
+ * 说明：@theme inline 只生成 utility 值，运行时变量由 tokens.css 提供，
+ *       因此 .dark / .theme-zai-light / .theme-zai-dark 可在运行时切换主题。
+ */
+
+/* 深色变体：由 <html class="dark theme-zai-dark"> 驱动（applyTheme 维护）。 */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Radix / shadcn 语义 data-* variants（等价于上游 shadcn/tailwind.css）。
+ * 默认 Tailwind 只匹配裸属性；这些映射让 data-open / data-active 等
+ * 同时响应 Radix 输出的 data-state / data-orientation。
+ */
+@custom-variant data-open {
+  &:where([data-state="open"]), &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]), &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]), &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]), &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]), &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
+/* 桌面平台标记 variants（ZCode 用于拖拽区 / 窗控避让，WitCode 后续壳层可复用）。 */
+@custom-variant platform-linux-desktop (&:where(.platform-linux-desktop, .platform-linux-desktop *));
+@custom-variant platform-linux-window-maximized (&:where(.platform-linux-desktop.window-maximized, .platform-linux-desktop.window-maximized *));
+@custom-variant platform-mac-desktop (&:where(.platform-mac-desktop, .platform-mac-desktop *));
+@custom-variant platform-windows-desktop (&:where(.platform-windows-desktop, .platform-windows-desktop *));
+
+/* 手机等窄屏 Web 专用布局（ZCode docs/settings-narrow-layout.md）。 */
+@custom-variant compact-web {
+  @media (width < 40rem) {
+    &:where(
+      :root:not(.platform-mac-desktop, .platform-windows-desktop, .platform-linux-desktop) *
+    ) {
+      @slot;
+    }
+  }
+}
+
+/* 折叠动画关键帧（tw-animate-css 未内置，来自上游 shadcn/tailwind.css）。 */
+@theme inline {
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height, var(--accordion-panel-height, auto));
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height, var(--accordion-panel-height, auto));
+    }
+    to {
+      height: 0;
+    }
+  }
+
+  /* 字体 */
+  --font-sans: var(--zcode-font-sans);
+  --font-mono: var(--zcode-font-mono);
+
+  /* UI 字体刻度：所有界面字号必须使用 text-ui-*，通过 --ui-font-size 缩放。 */
+  --text-ui-settings-title: calc(var(--ui-font-size) + 10px);
+  --text-ui-settings-title--line-height: calc(4 / 3);
+  --text-ui-settings-title-lg: calc(var(--ui-font-size) + 16px);
+  --text-ui-settings-title-lg--line-height: 1.2;
+  --text-ui-xl: calc(var(--ui-font-size) + 4px);
+  --text-ui-lg: calc(var(--ui-font-size) + 2px);
+  --text-ui-base: var(--ui-font-size);
+  --text-ui-caption: calc(var(--ui-font-size) - 1px);
+  --text-ui-sm: calc(var(--ui-font-size) - 2px);
+  --text-ui-xs: calc(var(--ui-font-size) - 4px);
+  --text-ui-2xs: calc(var(--ui-font-size) - 5px);
+  --text-mobile-input-safe: 16px;
+  --tracking-wf-label: 0.09em;
+
+  /* 圆角：走 --zcode-radius-*，避免与旧 styles.css 的 --radius-sm/--radius-lg 冲突。 */
+  --radius-xs: var(--zcode-radius-xs);
+  --radius-sm: var(--zcode-radius-sm);
+  --radius-md: var(--zcode-radius-md);
+  --radius-lg: var(--zcode-radius-lg);
+  --radius-xl: var(--zcode-radius-xl);
+  --radius-2xl: var(--zcode-radius-2xl);
+  --radius-3xl: var(--zcode-radius-3xl);
+  --radius-4xl: var(--zcode-radius-4xl);
+
+  /* 语义色：全部映射到 tokens.css 中的运行时变量。 */
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--color-accent-foreground);
+  --color-background: var(--color-background);
+  --color-background-alt: var(--color-background-alt);
+  --color-background-win-alt: var(--color-background-win-alt);
+  --color-border: var(--color-border);
+  --color-border-hover: var(--color-border-hover);
+  --color-brand: var(--color-brand);
+  --color-card: var(--color-card);
+  --color-card-border: var(--color-card-border);
+  --color-card-selected: var(--color-card-selected);
+  --color-command-node: var(--color-command-node);
+  --color-command-node-foreground: var(--color-command-node-foreground);
+  --color-command-node-hover: var(--color-command-node-hover);
+  --color-context-breakdown-1: var(--color-context-breakdown-1);
+  --color-context-breakdown-2: var(--color-context-breakdown-2);
+  --color-context-breakdown-3: var(--color-context-breakdown-3);
+  --color-context-breakdown-4: var(--color-context-breakdown-4);
+  --color-context-breakdown-5: var(--color-context-breakdown-5);
+  --color-context-breakdown-6: var(--color-context-breakdown-6);
+  --color-context-breakdown-7: var(--color-context-breakdown-7);
+  --color-destructive: var(--color-destructive);
+  --color-destructive-foreground: var(--color-destructive-foreground);
+  --color-destructive-surface: var(--color-destructive-surface);
+  --color-destructive-surface-foreground: var(--color-destructive-surface-foreground);
+  --color-diff-added: var(--color-diff-added);
+  --color-diff-added-foreground: var(--color-diff-added-foreground);
+  --color-diff-removed: var(--color-diff-removed);
+  --color-diff-removed-foreground: var(--color-diff-removed-foreground);
+  --color-feedback-privacy-hint: var(--color-feedback-privacy-hint);
+  --color-file-node: var(--color-file-node);
+  --color-file-node-foreground: var(--color-file-node-foreground);
+  --color-file-node-hover: var(--color-file-node-hover);
+  --color-find-highlight: var(--color-find-highlight);
+  --color-find-highlight-active: var(--color-find-highlight-active);
+  --color-foreground: var(--color-foreground);
+  --color-foreground-inverse: var(--color-foreground-inverse);
+  --color-foreground-subtle: var(--color-foreground-subtle);
+  --color-foreground-subtlest: var(--color-foreground-subtlest);
+  --color-git-added: var(--color-git-added);
+  --color-git-deleted: var(--color-git-deleted);
+  --color-git-descendant: var(--color-git-descendant);
+  --color-git-ignored: var(--color-git-ignored);
+  --color-git-modified: var(--color-git-modified);
+  --color-git-none: var(--color-git-none);
+  --color-git-renamed: var(--color-git-renamed);
+  --color-git-untracked: var(--color-git-untracked);
+  --color-header: var(--color-header);
+  --color-hover: var(--color-hover);
+  --color-icon-blue: var(--color-icon-blue);
+  --color-icon-purple: var(--color-icon-purple);
+  --color-idle-task: var(--color-idle-task);
+  --color-idle-task-surface: var(--color-idle-task-surface);
+  --color-input: var(--color-input);
+  --color-input-border: var(--color-input-border);
+  --color-input-border-focused: var(--color-input-border-focused);
+  --color-input-border-hover: var(--color-input-border-hover);
+  --color-input-focused: var(--color-input-focused);
+  --color-interaction-ask-fill: var(--color-interaction-ask-fill);
+  --color-interaction-ask-foreground: var(--color-interaction-ask-foreground);
+  --color-interaction-ask-surface: var(--color-interaction-ask-surface);
+  --color-interaction-confirmation-foreground: var(--color-interaction-confirmation-foreground);
+  --color-interaction-confirmation-surface: var(--color-interaction-confirmation-surface);
+  --color-markdown-inline-code: var(--color-markdown-inline-code);
+  --color-menu: var(--color-menu);
+  --color-menu-hover: var(--color-menu-hover);
+  --color-muted: var(--color-muted);
+  --color-muted-foreground: var(--color-muted-foreground);
+  --color-panel: var(--color-panel);
+  --color-plugin-node: var(--color-plugin-node);
+  --color-plugin-node-foreground: var(--color-plugin-node-foreground);
+  --color-plugin-node-hover: var(--color-plugin-node-hover);
+  --color-plugin-paid-plan-badge: var(--color-plugin-paid-plan-badge);
+  --color-plugin-paid-plan-badge-foreground: var(--color-plugin-paid-plan-badge-foreground);
+  --color-popover: var(--color-popover);
+  --color-popover-border: var(--color-popover-border);
+  --color-popover-foreground: var(--color-popover-foreground);
+  --color-popover-header: var(--color-popover-header);
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-primary-foreground);
+  --color-progress-surface: var(--color-progress-surface);
+  --color-progress-surface-foreground: var(--color-progress-surface-foreground);
+  --color-remote-continuity-panel: var(--color-remote-continuity-panel);
+  --color-remote-continuity-panel-foreground: var(--color-remote-continuity-panel-foreground);
+  --color-remote-continuity-panel-subtle: var(--color-remote-continuity-panel-subtle);
+  --color-remote-continuity-panel-surface: var(--color-remote-continuity-panel-surface);
+  --color-remote-docker-border: var(--color-remote-docker-border);
+  --color-remote-docker-foreground: var(--color-remote-docker-foreground);
+  --color-remote-docker-surface: var(--color-remote-docker-surface);
+  --color-remote-foreground-muted: var(--color-remote-foreground-muted);
+  --color-remote-ssh-border: var(--color-remote-ssh-border);
+  --color-remote-ssh-foreground: var(--color-remote-ssh-foreground);
+  --color-remote-ssh-surface: var(--color-remote-ssh-surface);
+  --color-remote-wsl-border: var(--color-remote-wsl-border);
+  --color-remote-wsl-foreground: var(--color-remote-wsl-foreground);
+  --color-remote-wsl-surface: var(--color-remote-wsl-surface);
+  --color-resize-handle: var(--color-resize-handle);
+  --color-ring: var(--color-ring);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-foreground: var(--color-secondary-foreground);
+  --color-selected: var(--color-selected);
+  --color-session-node: var(--color-session-node);
+  --color-session-node-foreground: var(--color-session-node-foreground);
+  --color-session-node-hover: var(--color-session-node-hover);
+  --color-sidebar: var(--color-sidebar);
+  --color-skill-node: var(--color-skill-node);
+  --color-skill-node-foreground: var(--color-skill-node-foreground);
+  --color-skill-node-hover: var(--color-skill-node-hover);
+  --color-subagent-node: var(--color-subagent-node);
+  --color-subagent-node-foreground: var(--color-subagent-node-foreground);
+  --color-subagent-node-hover: var(--color-subagent-node-hover);
+  --color-success: var(--color-success);
+  --color-success-foreground: var(--color-success-foreground);
+  --color-success-surface: var(--color-success-surface);
+  --color-success-surface-foreground: var(--color-success-surface-foreground);
+  --color-surface: var(--color-surface);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-tab: var(--color-tab);
+  --color-tab-active: var(--color-tab-active);
+  --color-tab-border: var(--color-tab-border);
+  --color-tag: var(--color-tag);
+  --color-terminal-bg: var(--color-terminal-bg);
+  --color-terminal-black: var(--color-terminal-black);
+  --color-terminal-blue: var(--color-terminal-blue);
+  --color-terminal-bright-black: var(--color-terminal-bright-black);
+  --color-terminal-bright-blue: var(--color-terminal-bright-blue);
+  --color-terminal-bright-cyan: var(--color-terminal-bright-cyan);
+  --color-terminal-bright-green: var(--color-terminal-bright-green);
+  --color-terminal-bright-magenta: var(--color-terminal-bright-magenta);
+  --color-terminal-bright-red: var(--color-terminal-bright-red);
+  --color-terminal-bright-white: var(--color-terminal-bright-white);
+  --color-terminal-bright-yellow: var(--color-terminal-bright-yellow);
+  --color-terminal-cursor: var(--color-terminal-cursor);
+  --color-terminal-cursor-accent: var(--color-terminal-cursor-accent);
+  --color-terminal-cyan: var(--color-terminal-cyan);
+  --color-terminal-fg: var(--color-terminal-fg);
+  --color-terminal-green: var(--color-terminal-green);
+  --color-terminal-magenta: var(--color-terminal-magenta);
+  --color-terminal-red: var(--color-terminal-red);
+  --color-terminal-selection: var(--color-terminal-selection);
+  --color-terminal-selection-inactive: var(--color-terminal-selection-inactive);
+  --color-terminal-white: var(--color-terminal-white);
+  --color-terminal-yellow: var(--color-terminal-yellow);
+  --color-toast: var(--color-toast);
+  --color-tooltip: var(--color-tooltip);
+  --color-tooltip-foreground: var(--color-tooltip-foreground);
+  --color-tooltip-tag: var(--color-tooltip-tag);
+  --color-tooltip-tag-foreground: var(--color-tooltip-tag-foreground);
+  --color-trajectory-assistant: var(--color-trajectory-assistant);
+  --color-trajectory-reasoning: var(--color-trajectory-reasoning);
+  --color-trajectory-tool-call: var(--color-trajectory-tool-call);
+  --color-trajectory-tool-result: var(--color-trajectory-tool-result);
+  --color-trajectory-user: var(--color-trajectory-user);
+  --color-usage-chart-1: var(--color-usage-chart-1);
+  --color-usage-chart-2: var(--color-usage-chart-2);
+  --color-usage-chart-3: var(--color-usage-chart-3);
+  --color-usage-chart-4: var(--color-usage-chart-4);
+  --color-usage-chart-5: var(--color-usage-chart-5);
+  --color-usage-chart-6: var(--color-usage-chart-6);
+  --color-usage-heatmap-0: var(--color-usage-heatmap-0);
+  --color-usage-heatmap-1: var(--color-usage-heatmap-1);
+  --color-usage-heatmap-2: var(--color-usage-heatmap-2);
+  --color-usage-heatmap-3: var(--color-usage-heatmap-3);
+  --color-usage-heatmap-4: var(--color-usage-heatmap-4);
+  --color-user-message-bubble: var(--color-user-message-bubble);
+  --color-voice-input-surface: var(--color-voice-input-surface);
+  --color-voice-input-wave: var(--color-voice-input-wave);
+  --color-warning: var(--color-warning);
+  --color-warning-foreground: var(--color-warning-foreground);
+  --color-warning-surface: var(--color-warning-surface);
+  --color-warning-surface-foreground: var(--color-warning-surface-foreground);
+  --color-workflow-rule: var(--color-workflow-rule);
+  --color-workflow-trace: var(--color-workflow-trace);
+  --color-workflow-trace-strong: var(--color-workflow-trace-strong);
+  --color-workspace-admission-unread: var(--color-workspace-admission-unread);
+}

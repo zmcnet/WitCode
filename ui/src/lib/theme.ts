@@ -67,12 +67,28 @@ export function resolveTheme(choice: ThemeChoice): ResolvedTheme {
   return prefersLight() ? 'light' : 'dark'
 }
 
-/** Applies the resolved theme to `<html>`; returns what was applied. */
+/** ZCode 主题类名：浅色 Zai Light，深色 Zai Dark（与 .dark 一起驱动 Tailwind dark: 变体）。 */
+export const ZCODE_LIGHT_THEME_CLASS = 'theme-zai-light'
+export const ZCODE_DARK_THEME_CLASS = 'theme-zai-dark'
+export const ZCODE_DARK_CLASS = 'dark'
+
+/**
+ * Applies the resolved theme to `<html>`; returns what was applied.
+ *
+ * Keeps the legacy `data-theme` / `color-scheme` attributes (old stylesheets
+ * depend on them) and mirrors the resolved value into ZCode theme classes so
+ * Tailwind `dark:` variants and ZCode `--color-*` tokens switch together.
+ */
 export function applyTheme(choice: ThemeChoice): ResolvedTheme {
   const resolved = resolveTheme(choice)
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.theme = resolved
-    document.documentElement.style.colorScheme = resolved
+    const root = document.documentElement
+    root.dataset.theme = resolved
+    root.style.colorScheme = resolved
+    const isDark = resolved === 'dark'
+    root.classList.toggle(ZCODE_DARK_CLASS, isDark)
+    root.classList.toggle(ZCODE_DARK_THEME_CLASS, isDark)
+    root.classList.toggle(ZCODE_LIGHT_THEME_CLASS, !isDark)
   }
   return resolved
 }

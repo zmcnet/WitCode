@@ -1,13 +1,14 @@
 /**
- * Single-row workbench header (48px).
+ * ZCode-style Workspace Header (48px) for the main column.
  *
- * Left: sidebar toggle, disabled history arrows, session title + run status.
- * Right: live run indicator, panel toggle, settings and window buttons.
+ * Left: sidebar toggle, disabled history arrows, workspace breadcrumb + session
+ * title and the run-status pill. Right: live run indicator, panel toggle,
+ * settings and the custom frameless-window buttons (Tauri only).
  *
- * It also owns the frameless-window affordances that used to live in the
- * separate WindowChrome row: the bar is a Tauri drag region, double-clicking a
- * non-button area toggles maximize, and the window buttons render on the right
- * only inside a Tauri webview.
+ * The header is the Tauri drag region: double-clicking a non-button area
+ * toggles maximize; buttons keep their own double-click semantics. Legacy
+ * `.topbar*` classes remain as behavior/P19 test hooks; visuals use Tailwind
+ * utilities over ZCode semantic tokens.
  */
 import {
   useCallback,
@@ -16,13 +17,43 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Copy,
+  Folder,
+  Minus,
+  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRight,
+  Settings,
+  Square,
+  X,
+} from 'lucide-react'
+import { Button } from '../components/ui/button'
+import { cn } from '../components/lib/utils'
 import { hasTauriRuntime } from '../lib/tauri'
+import { workspaceLabel } from './sessionList'
 import type { TopBarProps, WindowAction } from './types'
 
 const STATUS_LABELS: Record<TopBarProps['status'], string> = {
   idle: '空闲',
   running: '运行中',
   closed: '已关闭',
+}
+
+const STATUS_PILL_CLASSES: Record<TopBarProps['status'], string> = {
+  idle: 'bg-surface text-foreground-subtle',
+  running: 'bg-success-surface text-success-surface-foreground',
+  closed: 'bg-destructive-surface text-destructive-surface-foreground',
+}
+
+const STATUS_DOT_CLASSES: Record<TopBarProps['status'], string> = {
+  idle: 'bg-foreground-subtlest',
+  running: 'bg-success animate-pulse motion-reduce:animate-none',
+  closed: 'bg-destructive',
 }
 
 async function performWindowAction(action: WindowAction): Promise<void> {
@@ -37,85 +68,6 @@ async function performWindowAction(action: WindowAction): Promise<void> {
   }
 }
 
-function SidebarIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <rect x="1.5" y="2" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" />
-      <path d="M5 2v10" stroke="currentColor" />
-    </svg>
-  )
-}
-
-function ArrowIcon({ direction }: { direction: 'back' | 'forward' }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <path
-        d={direction === 'back' ? 'M8.5 3 4.5 7l4 4' : 'M5.5 3l4 4-4 4'}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function PanelIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <rect x="1.5" y="2" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" />
-      <path d="M9 2v10" stroke="currentColor" />
-    </svg>
-  )
-}
-
-function SettingsIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <circle cx="7" cy="7" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      <path
-        d="M7 1.5v1.4M7 11.1v1.4M1.5 7h1.4M11.1 7h1.4M3.1 3.1l1 1M9.9 9.9l1 1M10.9 3.1l-1 1M4.1 9.9l-1 1"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function MinimizeIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-      <path d="M1 5h8" stroke="currentColor" strokeWidth="1" />
-    </svg>
-  )
-}
-
-function MaximizeIcon({ restored }: { restored: boolean }) {
-  if (restored) {
-    return (
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-        <rect x="1" y="3" width="6" height="6" fill="none" stroke="currentColor" />
-        <path d="M3 3V1h6v6H7" fill="none" stroke="currentColor" />
-      </svg>
-    )
-  }
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-      <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" />
-    </svg>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-      <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.1" />
-    </svg>
-  )
-}
-
 export function TopBar({
   title,
   status,
@@ -125,6 +77,7 @@ export function TopBar({
   onOpenSettings,
   onToggleSidebar,
   sidebarCollapsed,
+  workspace,
   canGoBack = false,
   canGoForward = false,
   onBack,
@@ -193,7 +146,11 @@ export function TopBar({
       if (!windowControlsVisible) return
       const target = event.target as HTMLElement | null
       // Buttons inside the header must keep their own double-click semantics.
-      if (target !== null && typeof target.closest === 'function' && target.closest('button')) {
+      if (
+        target !== null &&
+        typeof target.closest === 'function' &&
+        target.closest('button')
+      ) {
         return
       }
       runWindowAction('toggle-maximize')
@@ -201,119 +158,201 @@ export function TopBar({
     [runWindowAction, windowControlsVisible],
   )
 
+  const SidebarGlyph =
+    sidebarCollapsed === undefined
+      ? PanelLeft
+      : sidebarCollapsed
+        ? PanelLeftOpen
+        : PanelLeftClose
+  const trimmedWorkspace = workspace?.trim() ?? ''
+  const hasWorkspace = trimmedWorkspace.length > 0
+
   return (
     <header
-      className="topbar"
+      className="topbar flex h-12 w-full shrink-0 select-none items-center gap-1 border-b border-border/50 bg-background px-2 text-foreground"
       data-status={status}
       data-running={running ? 'true' : 'false'}
       data-tauri-drag-region
       onDoubleClick={handleDoubleClick}
     >
-      <div className="topbar-left">
-        <button
+      <div className="topbar-left flex min-w-0 flex-1 items-center gap-1">
+        <Button
           type="button"
-          className="icon-button"
+          variant="ghost"
+          size="icon-md"
+          className="icon-button size-8 shrink-0 rounded-lg text-foreground-subtle hover:bg-hover hover:text-foreground"
           aria-label="切换侧栏"
-          aria-pressed={sidebarCollapsed === undefined ? undefined : !sidebarCollapsed}
+          aria-pressed={
+            sidebarCollapsed === undefined ? undefined : !sidebarCollapsed
+          }
           title="切换侧栏（Ctrl/Cmd+B）"
           onClick={onToggleSidebar}
         >
-          <SidebarIcon />
-        </button>
+          <SidebarGlyph className="size-4" aria-hidden="true" />
+        </Button>
 
-        <div className="topbar-nav" role="group" aria-label="导航历史">
-          <button
+        <div
+          className="topbar-nav flex shrink-0 items-center gap-0.5"
+          role="group"
+          aria-label="导航历史"
+        >
+          <Button
             type="button"
-            className="icon-button topbar-nav-button"
+            variant="ghost"
+            size="icon-md"
+            className="icon-button topbar-nav-button size-7 rounded-lg text-foreground-subtle hover:bg-hover hover:text-foreground"
             aria-label="返回"
             title={canGoBack ? '返回' : '暂无历史'}
             disabled={!canGoBack}
             onClick={onBack}
           >
-            <ArrowIcon direction="back" />
-          </button>
-          <button
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </Button>
+          <Button
             type="button"
-            className="icon-button topbar-nav-button"
+            variant="ghost"
+            size="icon-md"
+            className="icon-button topbar-nav-button size-7 rounded-lg text-foreground-subtle hover:bg-hover hover:text-foreground"
             aria-label="前进"
             title={canGoForward ? '前进' : '暂无历史'}
             disabled={!canGoForward}
             onClick={onForward}
           >
-            <ArrowIcon direction="forward" />
-          </button>
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Button>
         </div>
 
-        <div className="topbar-heading" data-tauri-drag-region>
-          <h1 className="topbar-title" title={title} data-tauri-drag-region>
+        <div
+          className="topbar-heading flex min-w-0 flex-1 items-center gap-1.5 px-1"
+          data-tauri-drag-region
+        >
+          {hasWorkspace && (
+            <>
+              <span
+                className="hidden min-w-0 items-center gap-1.5 text-ui-sm text-foreground-subtle sm:flex sm:max-w-[38%]"
+                title={trimmedWorkspace}
+                data-tauri-drag-region
+              >
+                <Folder
+                  className="size-3.5 shrink-0 text-foreground-subtlest"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{workspaceLabel(trimmedWorkspace)}</span>
+              </span>
+              <ChevronRight
+                className="hidden size-3.5 shrink-0 text-foreground-subtlest sm:block"
+                aria-hidden="true"
+              />
+            </>
+          )}
+          <h1
+            className="topbar-title min-w-0 truncate text-ui-base font-medium text-foreground"
+            title={title}
+            data-tauri-drag-region
+          >
             {title}
           </h1>
           <span
-            className={`topbar-status topbar-status-${status}`}
+            className={cn(
+              'topbar-status inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-ui-xs font-medium whitespace-nowrap',
+              `topbar-status-${status}`,
+              STATUS_PILL_CLASSES[status],
+            )}
             data-tauri-drag-region
           >
-            <span className={`status-dot status-dot-${status}`} aria-hidden="true" />
+            <span
+              className={cn(
+                'status-dot size-1.5 shrink-0 rounded-full',
+                `status-dot-${status}`,
+                STATUS_DOT_CLASSES[status],
+              )}
+              aria-hidden="true"
+            />
             {STATUS_LABELS[status]}
           </span>
         </div>
       </div>
 
-      <div className="topbar-actions">
+      <div className="topbar-actions flex shrink-0 items-center gap-0.5">
         {running && (
-          <span className="topbar-running" role="status">
-            <span className="topbar-running-spinner" aria-hidden="true" />
+          <span
+            className="topbar-running mr-1 inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full bg-success-surface px-2 text-ui-xs font-medium whitespace-nowrap text-success-surface-foreground"
+            role="status"
+          >
+            <span
+              className="topbar-running-spinner size-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+              aria-hidden="true"
+            />
             运行中
           </span>
         )}
-        <button
+        <Button
           type="button"
-          className="icon-button"
+          variant="ghost"
+          size="icon-md"
+          className="icon-button size-8 shrink-0 rounded-lg text-foreground-subtle hover:bg-hover hover:text-foreground"
           aria-label={panelOpen ? '收起右侧面板' : '展开右侧面板'}
           aria-pressed={panelOpen}
           title="切换右侧面板（Ctrl/Cmd+Shift+B）"
           onClick={onTogglePanel}
         >
-          <PanelIcon />
-        </button>
-        <button
+          <PanelRight className="size-4" aria-hidden="true" />
+        </Button>
+        <Button
           type="button"
-          className="icon-button"
+          variant="ghost"
+          size="icon-md"
+          className="icon-button size-8 shrink-0 rounded-lg text-foreground-subtle hover:bg-hover hover:text-foreground"
           aria-label="设置"
           title="设置"
           onClick={onOpenSettings}
         >
-          <SettingsIcon />
-        </button>
+          <Settings className="size-4" aria-hidden="true" />
+        </Button>
 
         {windowControlsVisible && (
-          <div className="topbar-window-controls" role="group" aria-label="窗口控制">
-            <button
+          <div
+            className="topbar-window-controls ml-1.5 flex shrink-0 items-center gap-0.5 border-l border-border/50 pl-1.5"
+            role="group"
+            aria-label="窗口控制"
+          >
+            <Button
               type="button"
-              className="topbar-window-button"
+              variant="ghost"
+              size="icon-md"
+              className="topbar-window-button size-7 rounded-lg text-foreground-subtle hover:bg-hover hover:text-foreground"
               aria-label="最小化"
               title="最小化"
               onClick={() => runWindowAction('minimize')}
             >
-              <MinimizeIcon />
-            </button>
-            <button
+              <Minus className="size-3.5" aria-hidden="true" />
+            </Button>
+            <Button
               type="button"
-              className="topbar-window-button"
+              variant="ghost"
+              size="icon-md"
+              className="topbar-window-button size-7 rounded-lg text-foreground-subtle hover:bg-hover hover:text-foreground"
               aria-label={maximized ? '还原' : '最大化'}
               title={maximized ? '还原' : '最大化'}
               onClick={() => runWindowAction('toggle-maximize')}
             >
-              <MaximizeIcon restored={maximized} />
-            </button>
-            <button
+              {maximized ? (
+                <Copy className="size-3.5 rotate-180" aria-hidden="true" />
+              ) : (
+                <Square className="size-3.5" aria-hidden="true" />
+              )}
+            </Button>
+            <Button
               type="button"
-              className="topbar-window-button topbar-window-button-close"
+              variant="ghost"
+              size="icon-md"
+              className="topbar-window-button topbar-window-button-close size-7 rounded-lg text-foreground-subtle hover:bg-destructive hover:text-destructive-foreground"
               aria-label="关闭"
               title="关闭"
               onClick={() => runWindowAction('close')}
             >
-              <CloseIcon />
-            </button>
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
           </div>
         )}
       </div>

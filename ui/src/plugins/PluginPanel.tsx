@@ -1,5 +1,32 @@
 import { useEffect, useMemo, useState } from 'react'
+import {
+  Package,
+  Power,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import { cn } from '../components/lib/utils'
+import { Button } from '../components/ui/button'
 import { formatTimestamp } from '../panels/panelUtils'
+import {
+  chipBaseClass,
+  codeClass,
+  dangerChipClass,
+  errorAlertClass,
+  errorBoxClass,
+  ghostActionClass,
+  hintClass,
+  neutralChipClass,
+  noticeAlertClass,
+  sectionHeaderClass,
+  sectionTitleClass,
+  successChipClass,
+  warningAlertClass,
+  warningChipClass,
+} from '../panels/fieldStyles'
 import { InstallForm } from './InstallForm'
 import { GrantDialog } from './GrantDialog'
 import { IsolationPanel, type HostStatusEntry } from './IsolationPanel'
@@ -30,6 +57,13 @@ export interface PluginPanelProps {
 interface HostStatusRecord {
   generation: number
   entry: HostStatusEntry
+}
+
+const BADGE_TONE: Record<'ok' | 'warn' | 'muted' | 'danger', string> = {
+  ok: successChipClass,
+  warn: warningChipClass,
+  muted: neutralChipClass,
+  danger: dangerChipClass,
 }
 
 /**
@@ -360,29 +394,33 @@ export function PluginPanel({ api }: PluginPanelProps) {
   const actionsDisabled = actionBusy !== null
 
   return (
-    <div className="plugin-panel">
+    <div className="plugin-panel flex min-w-0 flex-col gap-2.5">
       {actionError !== null && (
-        <div className="plugin-error" role="alert">
+        <div className={cn('plugin-error', errorAlertClass)} role="alert">
           <span>{actionError}</span>
-          <button
+          <Button
             type="button"
-            className="plugin-link-button"
+            variant="ghost"
+            size="xs"
+            className="plugin-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
             onClick={() => setActionError(null)}
           >
             关闭
-          </button>
+          </Button>
         </div>
       )}
       {notice !== null && (
-        <div className="plugin-notice" role="status">
+        <div className={cn('plugin-notice', noticeAlertClass)} role="status">
           <span>{notice}</span>
-          <button
+          <Button
             type="button"
-            className="plugin-link-button"
+            variant="ghost"
+            size="xs"
+            className="plugin-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
             onClick={() => setNotice(null)}
           >
             关闭
-          </button>
+          </Button>
         </div>
       )}
 
@@ -401,42 +439,58 @@ export function PluginPanel({ api }: PluginPanelProps) {
         onInstall={() => void installPlugin()}
       />
 
-      <section className="plugin-section" aria-label="已安装插件">
-        <div className="plugin-section-head">
-          <h3 className="plugin-section-title">已安装插件 · {installed.length}</h3>
-          <button
+      <section
+        className="plugin-section flex min-w-0 flex-col gap-2"
+        aria-label="已安装插件"
+      >
+        <div className={sectionHeaderClass}>
+          <h3 className={cn('plugin-section-title', sectionTitleClass)}>
+            <Package
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
+            已安装插件 · {installed.length}
+          </h3>
+          <Button
             type="button"
-            className="plugin-link-button"
+            variant="ghost"
+            size="sm"
+            className={cn('plugin-link-button', ghostActionClass)}
             onClick={reloadInstalled}
             disabled={installedLoading}
           >
+            <RefreshCw className="size-3" aria-hidden="true" />
             {installedLoading ? '加载中…' : '刷新插件列表'}
-          </button>
+          </Button>
         </div>
 
         {installedLoading && installed.length === 0 && (
-          <p className="plugin-hint">正在加载已安装插件…</p>
+          <p className={cn('plugin-hint', hintClass)}>正在加载已安装插件…</p>
         )}
         {installedError !== null && (
-          <div className="plugin-error" role="alert">
+          <div className={cn('plugin-error', errorAlertClass)} role="alert">
             <span>插件列表加载失败：{installedError}</span>
-            <button
+            <Button
               type="button"
-              className="plugin-link-button"
+              variant="outline"
+              size="xs"
+              className="plugin-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={reloadInstalled}
             >
               重试
-            </button>
+            </Button>
           </div>
         )}
-        {!installedLoading && installedError === null && installed.length === 0 && (
-          <p className="plugin-hint">
-            还没有安装插件；填写本地索引路径后可安装。
-          </p>
-        )}
+        {!installedLoading &&
+          installedError === null &&
+          installed.length === 0 && (
+            <p className={cn('plugin-hint', hintClass)}>
+              还没有安装插件；填写本地索引路径后可安装。
+            </p>
+          )}
 
         {installed.length > 0 && (
-          <ul className="plugin-list">
+          <ul className="plugin-list flex min-w-0 flex-col gap-2">
             {installed.map((plugin) => {
               const consent = needsConsent(plugin)
               const hostRecord = hostStatuses[plugin.id]
@@ -454,55 +508,89 @@ export function PluginPanel({ api }: PluginPanelProps) {
               return (
                 <li
                   key={plugin.id}
-                  className="plugin-card"
+                  className="plugin-card flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3"
                   aria-label={`插件 ${plugin.id}`}
                   data-plugin-id={plugin.id}
                 >
-                  <div className="plugin-card-head">
-                    <div className="plugin-card-title-wrap">
-                      <span className="plugin-card-title">{plugin.name}</span>
-                      <code className="plugin-code">{plugin.id}</code>
+                  <div className="plugin-card-head flex min-w-0 items-start justify-between gap-2">
+                    <div className="plugin-card-title-wrap flex min-w-0 flex-col gap-0.5">
+                      <span className="plugin-card-title text-ui-base font-medium break-words text-foreground">
+                        {plugin.name}
+                      </span>
+                      <code
+                        className={cn(
+                          'plugin-code self-start',
+                          codeClass,
+                        )}
+                      >
+                        {plugin.id}
+                      </code>
                     </div>
-                    <div className="plugin-badges">
+                    <div className="plugin-badges flex shrink-0 flex-wrap justify-end gap-1">
                       <span
-                        className={`plugin-badge ${
+                        className={cn(
+                          'plugin-badge',
                           plugin.trust === 'trusted'
                             ? 'plugin-badge-ok'
-                            : 'plugin-badge-warn'
-                        }`}
+                            : 'plugin-badge-warn',
+                          chipBaseClass,
+                          plugin.trust === 'trusted'
+                            ? BADGE_TONE.ok
+                            : BADGE_TONE.warn,
+                        )}
                       >
                         {plugin.trust === 'trusted' ? '已信任' : '待信任'}
                       </span>
                       <span
-                        className={`plugin-badge ${
+                        className={cn(
+                          'plugin-badge',
                           plugin.enabled
                             ? 'plugin-badge-ok'
-                            : 'plugin-badge-muted'
-                        }`}
+                            : 'plugin-badge-muted',
+                          chipBaseClass,
+                          plugin.enabled ? BADGE_TONE.ok : BADGE_TONE.muted,
+                        )}
                       >
                         {plugin.enabled ? '已启用' : '已禁用'}
                       </span>
                       {consent && (
-                        <span className="plugin-badge plugin-badge-warn">
+                        <span
+                          className={cn(
+                            'plugin-badge plugin-badge-warn',
+                            chipBaseClass,
+                            BADGE_TONE.warn,
+                          )}
+                        >
                           待重新授权
                         </span>
                       )}
                       <span
-                        className={`plugin-badge ${
+                        className={cn(
+                          'plugin-badge',
                           plugin.integrityOk
                             ? 'plugin-badge-ok'
-                            : 'plugin-badge-danger'
-                        }`}
+                            : 'plugin-badge-danger',
+                          chipBaseClass,
+                          plugin.integrityOk
+                            ? BADGE_TONE.ok
+                            : BADGE_TONE.danger,
+                        )}
                       >
                         {plugin.integrityOk ? '完整性通过' : '完整性失败'}
                       </span>
                       <span
-                        className={`plugin-badge ${
+                        className={cn(
+                          'plugin-badge',
                           plugin.signatureLabel === 'official' ||
-                          plugin.signatureLabel === 'verified'
+                            plugin.signatureLabel === 'verified'
                             ? 'plugin-badge-ok'
-                            : 'plugin-badge-muted'
-                        }`}
+                            : 'plugin-badge-muted',
+                          chipBaseClass,
+                          plugin.signatureLabel === 'official' ||
+                            plugin.signatureLabel === 'verified'
+                            ? BADGE_TONE.ok
+                            : BADGE_TONE.muted,
+                        )}
                         title={
                           plugin.signatureAlgorithm === null
                             ? '未记录签名算法'
@@ -515,12 +603,19 @@ export function PluginPanel({ api }: PluginPanelProps) {
                   </div>
 
                   {plugin.description.length > 0 && (
-                    <p className="plugin-card-desc">{plugin.description}</p>
+                    <p className="plugin-card-desc m-0 text-ui-xs leading-5 text-foreground-subtle">
+                      {plugin.description}
+                    </p>
                   )}
 
                   {!plugin.integrityOk && (
-                    <div className="plugin-integrity-error" role="alert">
-                      <strong>完整性校验失败</strong>
+                    <div
+                      className={cn('plugin-integrity-error', errorBoxClass)}
+                      role="alert"
+                    >
+                      <strong className="text-ui-xs font-semibold">
+                        完整性校验失败
+                      </strong>
                       <span>
                         插件文件在安装后被改动，信任、启用和更新会被拒绝；
                         请卸载后从可信来源重新安装。
@@ -528,44 +623,65 @@ export function PluginPanel({ api }: PluginPanelProps) {
                     </div>
                   )}
 
-                  <dl className="plugin-meta">
-                    <dt>版本</dt>
-                    <dd>v{plugin.version || '—'}</dd>
-                    <dt>签名</dt>
-                    <dd>
-                      <code className="plugin-code">
+                  <dl className="plugin-meta grid grid-cols-[52px_minmax(0,1fr)] gap-x-2 gap-y-1 text-ui-xs">
+                    <dt className="text-foreground-subtle">版本</dt>
+                    <dd className="min-w-0 text-foreground-subtle">
+                      v{plugin.version || '—'}
+                    </dd>
+                    <dt className="text-foreground-subtle">签名</dt>
+                    <dd className="min-w-0 text-foreground-subtle">
+                      <code className={cn('plugin-code', codeClass)}>
                         {plugin.signatureAlgorithm ?? '未记录'}
                       </code>
                       {plugin.signatureLabel === null
                         ? ' · 无签名标签'
                         : ` · ${signatureLabelText(plugin.signatureLabel)}`}
                     </dd>
-                    <dt>digest</dt>
-                    <dd>
-                      <code className="plugin-code" title={plugin.digest}>
+                    <dt className="text-foreground-subtle">digest</dt>
+                    <dd className="min-w-0 text-foreground-subtle">
+                      <code
+                        className={cn('plugin-code', codeClass)}
+                        title={plugin.digest}
+                      >
                         {shortDigest(plugin.digest)}
                       </code>
                     </dd>
-                    <dt>路径</dt>
-                    <dd>
-                      <code className="plugin-code plugin-path">
+                    <dt className="text-foreground-subtle">路径</dt>
+                    <dd className="min-w-0 text-foreground-subtle">
+                      <code
+                        className={cn(
+                          'plugin-code plugin-path',
+                          codeClass,
+                          'inline-block max-w-full',
+                        )}
+                      >
                         {plugin.path || '—'}
                       </code>
                     </dd>
-                    <dt>安装于</dt>
-                    <dd>{formatTimestamp(plugin.installedAt)}</dd>
+                    <dt className="text-foreground-subtle">安装于</dt>
+                    <dd className="min-w-0 text-foreground-subtle">
+                      {formatTimestamp(plugin.installedAt)}
+                    </dd>
                   </dl>
 
                   {consent && (
-                    <div className="plugin-consent-warning" role="status">
+                    <div
+                      className={cn(
+                        'plugin-consent-warning flex items-start justify-between gap-2',
+                        warningAlertClass,
+                      )}
+                      role="status"
+                    >
                       <span>
                         授权声明已更新（consent revision{' '}
                         {plugin.consentedRevision} → {plugin.consentRevision}），
                         请重新确认授权。
                       </span>
-                      <button
+                      <Button
                         type="button"
-                        className="plugin-link-button"
+                        variant="ghost"
+                        size="xs"
+                        className="plugin-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
                         disabled={actionsDisabled}
                         onClick={() => {
                           setGrantError(null)
@@ -573,7 +689,7 @@ export function PluginPanel({ api }: PluginPanelProps) {
                         }}
                       >
                         重新确认授权
-                      </button>
+                      </Button>
                     </div>
                   )}
 
@@ -589,11 +705,12 @@ export function PluginPanel({ api }: PluginPanelProps) {
                     onNotice={setNotice}
                   />
 
-                  <div className="plugin-actions">
+                  <div className="plugin-actions flex flex-wrap items-center gap-1.5">
                     {plugin.trust === 'pending' && (
-                      <button
+                      <Button
                         type="button"
-                        className="plugin-primary"
+                        size="sm"
+                        className="plugin-primary h-6 gap-1 px-2.5 text-ui-xs"
                         aria-label={`信任插件 ${plugin.id}`}
                         disabled={actionsDisabled}
                         onClick={() =>
@@ -605,12 +722,17 @@ export function PluginPanel({ api }: PluginPanelProps) {
                           )
                         }
                       >
-                        {actionBusy === `trust:${plugin.id}` ? '信任中…' : '信任'}
-                      </button>
+                        <ShieldCheck className="size-3" aria-hidden="true" />
+                        {actionBusy === `trust:${plugin.id}`
+                          ? '信任中…'
+                          : '信任'}
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
-                      className="plugin-secondary"
+                      variant="outline"
+                      size="sm"
+                      className="plugin-secondary h-6 gap-1 px-2.5 text-ui-xs"
                       aria-label={`授权插件 ${plugin.id}`}
                       disabled={actionsDisabled}
                       onClick={() => {
@@ -618,11 +740,14 @@ export function PluginPanel({ api }: PluginPanelProps) {
                         setGrantTarget(plugin)
                       }}
                     >
+                      <ShieldAlert className="size-3" aria-hidden="true" />
                       授权
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="plugin-secondary"
+                      variant="outline"
+                      size="sm"
+                      className="plugin-secondary h-6 gap-1 px-2.5 text-ui-xs"
                       aria-label={`${
                         plugin.enabled ? '禁用' : '启用'
                       }插件 ${plugin.id}`}
@@ -641,47 +766,58 @@ export function PluginPanel({ api }: PluginPanelProps) {
                         )
                       }
                     >
+                      <Power className="size-3" aria-hidden="true" />
                       {actionBusy === `toggle:${plugin.id}`
                         ? '处理中…'
                         : plugin.enabled
                           ? '禁用'
                           : '启用'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="plugin-secondary"
+                      variant="outline"
+                      size="sm"
+                      className="plugin-secondary h-6 gap-1 px-2.5 text-ui-xs"
                       aria-label={`更新插件 ${plugin.id}`}
                       disabled={actionsDisabled}
                       onClick={() => updatePlugin(plugin)}
                     >
+                      <Upload className="size-3" aria-hidden="true" />
                       {actionBusy === `update:${plugin.id}`
                         ? '更新中…'
                         : '更新'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="plugin-secondary plugin-danger"
+                      variant="ghost"
+                      size="sm"
+                      className="plugin-secondary plugin-danger h-6 gap-1 px-2.5 text-ui-xs text-destructive hover:bg-destructive-surface hover:text-destructive"
                       aria-label={`卸载插件 ${plugin.id}`}
                       disabled={actionsDisabled}
                       onClick={() => setUninstallTarget(plugin.id)}
                     >
+                      <Trash2 className="size-3" aria-hidden="true" />
                       卸载
-                    </button>
+                    </Button>
                   </div>
 
                   {uninstallTarget === plugin.id && (
                     <div
-                      className="plugin-confirm"
+                      className={cn(
+                        'plugin-confirm flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive-surface p-2.5 text-destructive-surface-foreground',
+                      )}
                       role="alertdialog"
                       aria-label={`确认卸载插件 ${plugin.id}`}
                     >
-                      <p>
+                      <p className="m-0 text-ui-xs leading-5">
                         确认卸载 {plugin.id}？安装目录与记录会一起删除，审计事件保留。
                       </p>
-                      <div className="plugin-actions">
-                        <button
+                      <div className="plugin-actions flex flex-wrap items-center gap-1.5">
+                        <Button
                           type="button"
-                          className="plugin-danger-button"
+                          variant="destructive"
+                          size="sm"
+                          className="plugin-danger-button h-6 px-2.5 text-ui-xs"
                           aria-label={`确认卸载插件 ${plugin.id}`}
                           disabled={actionBusy !== null}
                           onClick={() => void confirmUninstall()}
@@ -689,16 +825,18 @@ export function PluginPanel({ api }: PluginPanelProps) {
                           {actionBusy === `uninstall:${plugin.id}`
                             ? '卸载中…'
                             : '确认卸载'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
-                          className="plugin-secondary"
+                          variant="outline"
+                          size="sm"
+                          className="plugin-secondary h-6 px-2.5 text-ui-xs"
                           aria-label={`取消卸载插件 ${plugin.id}`}
                           disabled={actionBusy !== null}
                           onClick={() => setUninstallTarget(null)}
                         >
                           取消
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}

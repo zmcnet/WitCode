@@ -1,33 +1,128 @@
-/* H2 right-hand details panel (360px). Scoped under panel-/side-panel/approval
-   prefixes; tokens with fallbacks so the panel renders standalone.
+/*
+ * H2 right-hand details panel — ZCode-aligned motion and compatibility layer.
+ *
+ * Tailwind utilities own layout, color and typography. Rules here live in
+ * @layer components so they never override utility classes, and they only
+ * cover surface animations, reduced motion, and the shared tool-result markup
+ * rendered by ActivityPanel without depending on chat.css.
+ */
 
-   P19-C visual contract: icon tabs with a selected pill + underline, a 360px
-   column, slide/fade content, and one card rhythm shared by every tab. */
+@layer components {
+  .side-panel {
+    animation: panel-surface-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
 
-.side-panel {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border-left: 1px solid var(--border, #2a2c31);
-  background: var(--bg-panel, #141517);
-  color: var(--text, #e6e7ea);
-  animation: panel-surface-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
+  /* The shell collapses the grid column immediately; during the short exit the
+     panel floats above the expanding chat so the slide-out stays visible. */
+  .side-panel-closing {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    width: min(var(--panel-w, 360px), 92vw);
+    pointer-events: none;
+    animation: panel-surface-out 160ms ease-in forwards;
+  }
 
-/* The shell collapses the grid column immediately; during the short exit the
-   panel floats above the expanding chat so the slide-out stays visible. */
-.side-panel-closing {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  width: min(var(--panel-w, 360px), 92vw);
-  pointer-events: none;
-  animation: panel-surface-out 160ms ease-in forwards;
+  .panel-view {
+    animation: panel-view-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Fallback active treatment when utilities are not available. */
+  .panel-tab-active {
+    background-color: var(--color-selected);
+    color: var(--color-foreground);
+  }
+
+  /* ApprovalInbox stays authoritative through approval.css; these only remove
+     the chat-surface chrome when the inbox is hosted inside the narrow panel. */
+  .side-panel .panel-approvals .approval-inbox {
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .side-panel .panel-approvals .approval-inbox-head {
+    margin-bottom: 8px;
+  }
+
+  /* ActivityPanel renders ToolResultBody from chat without importing chat.css. */
+  .panel-activity .chat-tool-result {
+    min-width: 0;
+  }
+
+  .panel-activity .chat-tool-note {
+    margin: 0;
+    color: var(--color-foreground-subtle);
+    font-size: calc(var(--ui-font-size) - 2px);
+    line-height: 1.5;
+  }
+
+  .panel-activity .chat-tool-note-danger {
+    color: var(--color-destructive);
+  }
+
+  .panel-activity .chat-tool-pre {
+    max-height: 220px;
+    margin: 0;
+    padding: 8px;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--zcode-radius-md);
+    background: var(--color-terminal-bg);
+    color: var(--color-terminal-fg);
+    font-family: var(--zcode-font-mono);
+    font-size: calc(var(--ui-font-size) - 4px);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .panel-activity .chat-tool-pre-error {
+    color: var(--color-destructive);
+  }
+
+  .panel-activity .chat-diff {
+    max-height: 220px;
+    margin: 0;
+    padding: 4px 0;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--zcode-radius-md);
+    background: var(--color-terminal-bg);
+    color: var(--color-terminal-fg);
+    font-family: var(--zcode-font-mono);
+    font-size: calc(var(--ui-font-size) - 4px);
+    line-height: 1.5;
+  }
+
+  .panel-activity .chat-diff code {
+    display: block;
+    min-width: max-content;
+  }
+
+  .panel-activity .chat-diff-line {
+    display: block;
+    padding: 0 8px;
+    white-space: pre;
+  }
+
+  .panel-activity .chat-diff-add {
+    background: color-mix(in oklab, var(--color-diff-added) 14%, transparent);
+    color: var(--color-diff-added);
+  }
+
+  .panel-activity .chat-diff-remove {
+    background: color-mix(in oklab, var(--color-diff-removed) 14%, transparent);
+    color: var(--color-diff-removed);
+  }
+
+  .panel-activity .chat-diff-hunk {
+    color: var(--color-trajectory-tool-result);
+  }
 }
 
 @keyframes panel-surface-in {
@@ -52,131 +147,6 @@
   }
 }
 
-/* Tabs ------------------------------------------------------------------- */
-
-.panel-tabs {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  height: 52px;
-  padding: 4px 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--border, #2a2c31);
-  background: var(--bg-sidebar, #101113);
-}
-
-.panel-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.panel-tab {
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-  height: 44px;
-  padding: 0 2px;
-  overflow: visible;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-muted, #6d7077);
-  font: inherit;
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.panel-tab:hover {
-  background: var(--surface-hover, #202126);
-  color: var(--text-subtle, #a2a5ab);
-}
-
-.panel-tab:focus-visible {
-  outline: 2px solid var(--accent, #7aa2f7);
-  outline-offset: -2px;
-}
-
-.panel-tab-active {
-  background: var(--surface-active, #26272d);
-  color: var(--text, #e6e7ea);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-    0 1px 2px rgba(0, 0, 0, 0.18);
-}
-
-.panel-tab-active::after {
-  content: '';
-  position: absolute;
-  bottom: -4px;
-  left: 50%;
-  width: 16px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent, #7aa2f7);
-  transform: translateX(-50%);
-}
-
-.panel-tab-icon {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  height: 15px;
-}
-
-.panel-tab-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.panel-tab-badge {
-  position: absolute;
-  top: 3px;
-  right: 5px;
-  min-width: 14px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--warning, #d29922);
-  color: #1a1206;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 13px;
-  text-align: center;
-}
-
-.panel-body {
-  flex: 1;
-  min-height: 0;
-  padding: 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  scrollbar-color: var(--border-strong, #3a3d44) transparent;
-}
-
-.panel-body:focus-visible {
-  outline: 2px solid var(--accent, #7aa2f7);
-  outline-offset: -2px;
-}
-
-.panel-view {
-  animation: panel-view-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 @keyframes panel-view-in {
   from {
     opacity: 0;
@@ -186,416 +156,6 @@
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-/* Section rhythm --------------------------------------------------------- */
-
-.panel-section-title,
-.partner-section-title,
-.memory-section-title,
-.plugin-section-title,
-.runtime-section-title {
-  margin: 0;
-  color: var(--text-subtle, #a2a5ab);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-}
-
-.panel-count-chip,
-.memory-group-count {
-  flex: none;
-  min-width: 18px;
-  padding: 0 6px;
-  border: 1px solid var(--border, #2a2c31);
-  border-radius: 6px;
-  background: var(--surface, #191a1d);
-  color: var(--text-muted, #6d7077);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  line-height: 16px;
-  text-align: center;
-}
-
-/* Empty states ----------------------------------------------------------- */
-
-.panel-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 240px;
-  padding: 24px 16px;
-  text-align: center;
-}
-
-.panel-empty-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 2px;
-  border: 1px solid var(--border, #2a2c31);
-  border-radius: 12px;
-  background: var(--surface, #191a1d);
-  color: var(--text-muted, #6d7077);
-}
-
-.panel-empty-title {
-  margin: 0;
-  color: var(--text, #e6e7ea);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.panel-empty-hint {
-  max-width: 232px;
-  margin: 0;
-  color: var(--text-muted, #6d7077);
-  font-size: 11.5px;
-  line-height: 1.6;
-}
-
-.panel-hint {
-  margin: 6px 0 0;
-  color: var(--text-muted, #6d7077);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-/* Shared card / chip / control rhythm across all seven tabs. ------------- */
-
-.side-panel :is(
-    .panel-activity-item,
-    .panel-usage-item,
-    .partner-profile,
-    .partner-history-item,
-    .partner-result,
-    .memory-candidate,
-    .memory-record,
-    .memory-recall-item,
-    .plugin-card,
-    .plugin-slot,
-    .plugin-index-card,
-    .runtime-descriptor,
-    .runtime-pane
-  ) {
-  border-color: var(--border, #2a2c31);
-  border-radius: 10px;
-  background: var(--surface, #191a1d);
-  transition:
-    border-color 150ms ease,
-    background-color 150ms ease;
-}
-
-.side-panel :is(
-    .panel-activity-item,
-    .partner-profile,
-    .partner-history-item,
-    .memory-candidate,
-    .memory-record,
-    .plugin-card,
-    .plugin-slot,
-    .runtime-descriptor,
-    .runtime-pane
-  ):hover {
-  border-color: var(--border-strong, #3a3d44);
-}
-
-.side-panel :is(
-    .partner-tag,
-    .plugin-chip,
-    .runtime-tag,
-    .memory-chip,
-    .memory-tag,
-    .panel-activity-chip,
-    .runtime-readonly,
-    .runtime-truncated,
-    .runtime-approval-chip,
-    .plugin-isolation-badge
-  ) {
-  border-radius: 6px;
-  line-height: 16px;
-}
-
-.side-panel :is(
-    .memory-primary,
-    .memory-secondary,
-    .memory-danger-button,
-    .partner-primary,
-    .partner-retry,
-    .plugin-primary,
-    .plugin-secondary,
-    .plugin-danger-button,
-    .runtime-primary,
-    .runtime-secondary,
-    .runtime-icon-button,
-    .panel-action-button,
-    .panel-copy-button
-  ) {
-  border-radius: 8px;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
-}
-
-.side-panel :is(
-    .memory-input,
-    .memory-select,
-    .memory-textarea,
-    .partner-select,
-    .partner-textarea,
-    .plugin-input,
-    .plugin-select,
-    .plugin-textarea,
-    .runtime-input
-  ) {
-  border-radius: 8px;
-  background: var(--bg, #0b0c0e);
-}
-
-.side-panel :is(
-    .memory-input,
-    .memory-select,
-    .partner-select,
-    .plugin-input,
-    .plugin-select,
-    .runtime-input
-  ) {
-  min-height: 30px;
-}
-
-/* Approvals tab ----------------------------------------------------------- */
-
-.panel-approvals {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.panel-approvals .approval-inbox {
-  max-height: none;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  background: transparent;
-}
-
-.panel-approvals .approval-inbox-head {
-  margin-bottom: 8px;
-}
-
-.panel-approvals .approval-inbox-head h2 {
-  color: var(--text-subtle, #a2a5ab);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-}
-
-.panel-approvals .approval-card {
-  gap: 10px;
-  padding: 12px;
-  border-color: var(--border, #2a2c31);
-  border-left-width: 3px;
-  border-radius: 12px;
-  background: var(--surface, #191a1d);
-  color: var(--text, #e6e7ea);
-  font-size: 12px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-
-.panel-approvals .approval-card-heading {
-  gap: 5px;
-}
-
-.panel-approvals .approval-card-title {
-  color: var(--text, #e6e7ea);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.panel-approvals .approval-kind-badge {
-  padding: 0 6px;
-  border-color: var(--border-strong, #3a3d44);
-  border-radius: 6px;
-  background: var(--surface-hover, #202126);
-  color: var(--text-subtle, #a2a5ab);
-  font-size: 10px;
-  line-height: 16px;
-}
-
-.panel-approvals .approval-risk-badge {
-  padding: 0 6px;
-  border-radius: 6px;
-  font-size: 10px;
-  line-height: 16px;
-}
-
-.panel-approvals .approval-reason {
-  color: var(--text-subtle, #a2a5ab);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-
-.panel-approvals .approval-meta {
-  gap: 4px 10px;
-  color: var(--text-muted, #6d7077);
-  font-size: 10px;
-}
-
-.panel-approvals .approval-subject {
-  gap: 8px;
-  padding: 8px 9px;
-  border-color: var(--border, #2a2c31);
-  border-radius: 8px;
-  background: var(--bg, #0b0c0e);
-}
-
-.panel-approvals .approval-field-label {
-  color: var(--text-muted, #6d7077);
-  font-size: 10px;
-}
-
-.panel-approvals .approval-code,
-.panel-approvals .approval-path {
-  border-color: var(--border, #2a2c31);
-  background: var(--surface, #191a1d);
-  color: var(--text-subtle, #a2a5ab);
-  font-size: 11px;
-}
-
-.panel-approvals .approval-code {
-  padding: 7px 8px;
-}
-
-.panel-approvals .approval-path {
-  padding: 1px 5px;
-}
-
-.panel-approvals .approval-paths .approval-path {
-  background: transparent;
-  padding: 0;
-}
-
-.panel-approvals .approval-actions {
-  gap: 6px;
-}
-
-.panel-approvals .approval-actions .btn {
-  flex: 1 1 auto;
-  justify-content: center;
-  min-height: 28px;
-}
-
-.panel-approvals .approval-panel-actions .btn {
-  flex: 0 0 auto;
-}
-
-.panel-approvals .approval-scope-options {
-  grid-template-columns: 1fr;
-}
-
-.panel-approvals .approval-diff {
-  max-height: 220px;
-  border-color: var(--border, #2a2c31);
-  background: var(--bg, #0b0c0e);
-  font-size: 11px;
-}
-
-.panel-approvals .approval-hint {
-  color: var(--text-muted, #6d7077);
-  font-size: 11px;
-}
-
-/* Activity tab ------------------------------------------------------------ */
-
-.panel-activity {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.panel-activity-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.panel-activity-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.panel-activity-item {
-  overflow: hidden;
-}
-
-.panel-activity-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  padding: 8px 9px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.panel-activity-row:hover {
-  background: var(--surface-hover, #202126);
-}
-
-.panel-activity-row:focus-visible {
-  outline: 2px solid var(--accent, #7aa2f7);
-  outline-offset: -2px;
-}
-
-.panel-activity-glyph {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--border, #2a2c31);
-  border-radius: 6px;
-  background: var(--bg, #0b0c0e);
-  color: var(--text-muted, #6d7077);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.panel-activity-glyph-running {
-  border-color: rgba(122, 162, 247, 0.4);
-  background: rgba(122, 162, 247, 0.1);
-  color: var(--accent, #7aa2f7);
-  animation: panel-activity-pulse 1.2s ease-in-out infinite;
-}
-
-.panel-activity-glyph-ok {
-  border-color: rgba(63, 185, 80, 0.35);
-  background: rgba(63, 185, 80, 0.1);
-  color: var(--success, #3fb950);
-}
-
-.panel-activity-glyph-error,
-.panel-activity-glyph-interrupted {
-  border-color: rgba(248, 81, 73, 0.4);
-  background: rgba(248, 81, 73, 0.1);
-  color: var(--danger, #f85149);
 }
 
 @keyframes panel-activity-pulse {
@@ -608,489 +168,21 @@
   }
 }
 
-.panel-activity-name {
-  flex: none;
-  color: var(--text, #e6e7ea);
-  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.panel-activity-detail {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-subtle, #a2a5ab);
-  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.panel-activity-chip {
-  flex: none;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  font-size: 10px;
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-.panel-activity-chip-running {
-  border-color: rgba(122, 162, 247, 0.4);
-  background: rgba(122, 162, 247, 0.12);
-  color: #a9c1fa;
-}
-
-.panel-activity-chip-ok {
-  border-color: rgba(63, 185, 80, 0.35);
-  background: rgba(63, 185, 80, 0.1);
-  color: #9be5b0;
-}
-
-.panel-activity-chip-error,
-.panel-activity-chip-interrupted {
-  border-color: rgba(248, 81, 73, 0.4);
-  background: rgba(248, 81, 73, 0.12);
-  color: #f3b3b8;
-}
-
-.panel-activity-chip-missing {
-  border-color: var(--border, #2a2c31);
-  background: var(--surface-hover, #202126);
-  color: var(--text-muted, #6d7077);
-}
-
-.panel-activity-chevron {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted, #6d7077);
-  transition: transform 150ms ease;
-}
-
-.panel-activity-chevron.is-open {
-  transform: rotate(90deg);
-}
-
-.panel-activity-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 9px;
-  border-top: 1px solid var(--border, #2a2c31);
-  background: var(--bg, #0b0c0e);
-  animation: panel-disclosure-in 160ms ease-out;
-}
-
-@keyframes panel-disclosure-in {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.panel-activity-section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.panel-field-label {
-  color: var(--text-muted, #6d7077);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-}
-
-.panel-activity-callid code {
-  color: var(--text-muted, #6d7077);
-  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 10px;
-  overflow-wrap: anywhere;
-}
-
-.panel-pre {
-  max-height: 220px;
-  margin: 0;
-  padding: 7px 8px;
-  overflow: auto;
-  border: 1px solid var(--border, #2a2c31);
-  border-radius: 8px;
-  background: var(--surface, #191a1d);
-  color: var(--text-subtle, #a2a5ab);
-  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 11px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* Session tab ------------------------------------------------------------- */
-
-.panel-session {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.panel-section {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.panel-session > .panel-section {
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid var(--border, #2a2c31);
-  border-radius: 12px;
-  background: var(--surface, #191a1d);
-}
-
-.panel-session > .panel-section > .panel-section-title {
-  margin-bottom: 2px;
-}
-
-.panel-kv {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 7px 10px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.panel-kv dt {
-  color: var(--text-muted, #6d7077);
-  font-size: 11px;
-}
-
-.panel-kv dd {
-  min-width: 0;
-  margin: 0;
-  color: var(--text, #e6e7ea);
-  overflow-wrap: anywhere;
-}
-
-.panel-code {
-  padding: 1px 5px;
-  border: 1px solid var(--border, #2a2c31);
-  border-radius: 6px;
-  background: var(--bg, #0b0c0e);
-  color: var(--text-subtle, #a2a5ab);
-  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 11px;
-}
-
-.panel-session-id {
-  display: inline-block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.panel-copy-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
-.panel-copy-button {
-  flex: none;
-  padding: 2px 8px;
-  border: 1px solid var(--border-strong, #3a3d44);
-  background: var(--surface-hover, #202126);
-  color: var(--text-subtle, #a2a5ab);
-  font: inherit;
-  font-size: 10.5px;
-  cursor: pointer;
-}
-
-.panel-copy-button:hover:not(:disabled) {
-  background: var(--surface-active, #26272d);
-  color: var(--text, #e6e7ea);
-}
-
-.panel-copy-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.panel-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-}
-
-.panel-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-muted, #6d7077);
-}
-
-.panel-status-running .panel-status-dot {
-  background: var(--success, #3fb950);
-  box-shadow: 0 0 0 3px rgba(63, 185, 80, 0.14);
-}
-
-.panel-status-closed .panel-status-dot {
-  background: var(--danger, #f85149);
-}
-
-.panel-mono-inline {
-  color: var(--text-subtle, #a2a5ab);
-  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 11px;
-}
-
-.panel-usage-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.panel-usage-item {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  padding: 7px 8px;
-  border: 1px solid var(--border, #2a2c31);
-  border-radius: 8px;
-  background: var(--bg, #0b0c0e);
-}
-
-.panel-usage-label {
-  color: var(--text-muted, #6d7077);
-  font-size: 10px;
-}
-
-.panel-usage-value {
-  overflow: hidden;
-  color: var(--text, #e6e7ea);
-  font-family: var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 11.5px;
-  text-overflow: ellipsis;
-}
-
-.panel-action-button {
-  align-self: flex-start;
-  padding: 5px 10px;
-  border: 1px solid var(--border-strong, #3a3d44);
-  background: var(--surface-hover, #202126);
-  color: var(--text, #e6e7ea);
-  font: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.panel-action-button:hover {
-  background: var(--surface-active, #26272d);
-}
-
-.panel-action-button:focus-visible {
-  outline: 2px solid var(--accent, #7aa2f7);
-  outline-offset: 2px;
-}
-
-/* Recovery banner adaptation (RecoveryBanner owns .banner). */
-.panel-session .banner {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 9px;
-  border: 1px solid #6b4a22;
-  border-radius: 8px;
-  background: #2b2114;
-  color: #f0d3a2;
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-
-.panel-session .banner-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.panel-session .banner-text strong {
-  font-weight: 600;
-}
-
-.panel-session .banner-detail {
-  color: #c2a878;
-  font-size: 10.5px;
-}
-
-.panel-session .banner .btn {
-  flex: none;
-  padding: 3px 8px;
-  border: 1px solid var(--border-strong, #3a3d44);
-  border-radius: 6px;
-  background: var(--surface, #191a1d);
-  color: var(--text, #e6e7ea);
-  font: inherit;
-  font-size: 10.5px;
-  cursor: pointer;
-}
-
-/* Partner verdict + risk rhythm ------------------------------------------ */
-
-.side-panel .partner-verdict,
-.side-panel .partner-severity,
-.side-panel .partner-status,
-.side-panel .partner-quorum-chip {
-  border-radius: 6px;
-}
-
-.side-panel .partner-result {
-  background: var(--bg-panel, #141517);
-}
-
-.side-panel .partner-risk {
-  border-radius: 8px;
-  background: var(--bg, #0b0c0e);
-}
-
-.side-panel .partner-history-body {
-  padding: 0 8px 8px;
-}
-
-/* Memory grouping --------------------------------------------------------- */
-
-.side-panel .memory-group-title {
-  color: var(--text-subtle, #a2a5ab);
-  font-size: 11px;
-}
-
-.side-panel .memory-subgroup-head {
-  padding: 0 2px;
-}
-
-/* Plugin trust / signature ------------------------------------------------ */
-
-.side-panel .plugin-badge {
-  border-radius: 6px;
-  line-height: 16px;
-}
-
-.side-panel .plugin-meta dt {
-  font-size: 10.5px;
-}
-
-.side-panel .plugin-meta dd {
-  font-size: 10.5px;
-}
-
-/* Runtime status + transcript -------------------------------------------- */
-
-.side-panel .runtime-status,
-.side-panel .runtime-status-meta,
-.side-panel .runtime-pin-badge {
-  border-radius: 6px;
-}
-
-.side-panel .runtime-transcript {
-  border-radius: 8px;
-  background: var(--bg, #0b0c0e);
-}
-
-.side-panel .runtime-descriptor,
-.side-panel .runtime-pane {
-  background: var(--surface, #191a1d);
+/* Compatibility anchor for legacy light-theme consumers; values stay on tokens. */
+html[data-theme='light'] .panel-tab-active {
+  box-shadow: 0 1px 2px -1px color-mix(in oklab, var(--color-foreground) 8%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .side-panel,
   .side-panel-closing,
-  .panel-view,
-  .panel-activity-body {
+  .panel-view {
     animation: none;
   }
 
   .panel-tab,
-  .panel-activity-chevron,
-  .side-panel :is(
-      .panel-activity-item,
-      .panel-usage-item,
-      .partner-profile,
-      .partner-history-item,
-      .partner-result,
-      .memory-candidate,
-      .memory-record,
-      .memory-recall-item,
-      .plugin-card,
-      .plugin-slot,
-      .plugin-index-card,
-      .runtime-descriptor,
-      .runtime-pane
-    ) {
+  .panel-activity-row,
+  .panel-activity-chevron {
     transition: none;
   }
-
-  .panel-activity-glyph-running {
-    animation: none;
-  }
-}
-
-/* Light theme overrides for fixed dark code surfaces and chips. */
-html[data-theme='light'] .panel-tabs {
-  background: var(--bg-sidebar, #eef0f3);
-}
-
-html[data-theme='light'] .panel-tab-active {
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.04),
-    0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-html[data-theme='light'] .panel-pre {
-  background: var(--bg, #f6f7f9);
-  color: var(--text-subtle, #4e525a);
-}
-
-html[data-theme='light'] .panel-activity-chip-running {
-  color: #1d4ed8;
-}
-
-html[data-theme='light'] .panel-activity-chip-ok {
-  color: #1a7f37;
-}
-
-html[data-theme='light'] .panel-activity-chip-error,
-html[data-theme='light'] .panel-activity-chip-interrupted {
-  color: #cf222e;
-}
-
-html[data-theme='light'] .panel-session .banner {
-  border-color: rgba(210, 153, 34, 0.4);
-  background: rgba(210, 153, 34, 0.1);
-  color: #8a5d00;
-}
-
-html[data-theme='light'] .panel-session .banner-detail {
-  color: #8a5d00;
-}
-
-html[data-theme='light'] .panel-approvals .approval-diff-add {
-  color: #116329;
-}
-
-html[data-theme='light'] .panel-approvals .approval-diff-remove {
-  color: #a40e26;
-}
-
-html[data-theme='light'] .panel-approvals .approval-diff-hunk {
-  color: #1d4ed8;
 }

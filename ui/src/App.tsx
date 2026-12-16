@@ -1,6 +1,8 @@
-import './styles.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { RotateCcw, TriangleAlert } from 'lucide-react'
 import { AppShell } from './app-shell/AppShell'
+import { Button } from './components/ui/button'
+import { cn } from './components/lib/utils'
 import { Sidebar } from './app-shell/Sidebar'
 import { StatusBar } from './app-shell/StatusBar'
 import { TopBar } from './app-shell/TopBar'
@@ -300,6 +302,7 @@ export default function App() {
             onOpenSettings={() => setSettingsOpen(true)}
             onToggleSidebar={toggleSidebar}
             sidebarCollapsed={sidebarCollapsed}
+            workspace={activeSession?.workspace ?? null}
           />
         }
         statusBar={
@@ -339,65 +342,95 @@ export default function App() {
         onDismissSidebar={() => setSidebarCollapsed(true)}
         onDismissPanel={() => setPanelOpen(false)}
       >
-        <div className="chat-column">
+        <div className="chat-column flex min-h-0 flex-1 flex-col">
           {sessionsError !== null && (
-            <div className="shell-banner shell-banner-error" role="alert">
-              <span>{sessionsError}</span>
-              <button
+            <div
+              className="shell-banner shell-banner-error mx-3 mt-2 flex shrink-0 items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-ui-sm text-destructive"
+              role="alert"
+            >
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words">{sessionsError}</span>
+              <Button
                 type="button"
-                className="btn btn-small"
+                variant="ghost"
+                size="sm"
+                className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => void refreshSessions()}
               >
                 重试
-              </button>
+              </Button>
             </div>
           )}
 
           {error !== null && (
-            <div className="shell-banner shell-banner-error" role="alert">
-              <span>{error}</span>
+            <div
+              className="shell-banner shell-banner-error mx-3 mt-2 flex shrink-0 items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-ui-sm text-destructive"
+              role="alert"
+            >
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words">{error}</span>
               {connection === 'error' ? (
-                <button type="button" className="btn btn-small" onClick={handleRetry}>
-                  重试
-                </button>
-              ) : (
-                <button
+                <Button
                   type="button"
-                  className="btn btn-small"
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={handleRetry}
+                >
+                  重试
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={clearError}
                 >
                   关闭
-                </button>
+                </Button>
               )}
             </div>
           )}
 
           {approvalError !== null && (
-            <div className="shell-banner shell-banner-error" role="alert">
-              <span>{approvalError}</span>
-              <button
+            <div
+              className="shell-banner shell-banner-error mx-3 mt-2 flex shrink-0 items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-ui-sm text-destructive"
+              role="alert"
+            >
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words">{approvalError}</span>
+              <Button
                 type="button"
-                className="btn btn-small"
+                variant="ghost"
+                size="sm"
+                className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => setApprovalError(null)}
               >
                 关闭
-              </button>
+              </Button>
             </div>
           )}
 
           {resyncing && (
-            <div className="shell-banner shell-banner-warn" role="alert">
-              <span>
+            <div
+              className="shell-banner shell-banner-warn mx-3 mt-2 flex shrink-0 items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-1.5 text-ui-sm text-warning"
+              role="alert"
+            >
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words">
                 投影已中断：{reasonLabel(view.resyncReason)}。本地缓存已清空，未做事件重放。
               </span>
-              <button
+              <Button
                 type="button"
-                className="btn btn-small"
+                variant="ghost"
+                size="sm"
+                className="shrink-0 text-warning hover:bg-warning/10 hover:text-warning"
                 onClick={() => void resync()}
                 disabled={connection === 'resyncing'}
               >
                 重新同步
-              </button>
+              </Button>
             </div>
           )}
 
@@ -420,22 +453,40 @@ export default function App() {
               streaming={streaming}
             />
           ) : (
-            <div className="session-placeholder" role="status">
-              <span className="session-placeholder-mark" aria-hidden="true">
-                W
+            <div
+              className="session-placeholder flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center text-ui-sm text-foreground-subtle"
+              role="status"
+            >
+              <span
+                className="session-placeholder-mark mb-2 flex size-12 shrink-0 items-center justify-center rounded-2xl bg-foreground text-background shadow-md"
+                aria-hidden="true"
+              >
+                <span className="text-ui-xl font-bold leading-none">W</span>
               </span>
               <strong
-                className={
-                  connection === 'error' ? 'session-placeholder-error' : undefined
-                }
+                className={cn(
+                  'max-w-md text-ui-lg font-semibold',
+                  connection === 'error'
+                    ? 'session-placeholder-error text-destructive'
+                    : 'text-foreground',
+                )}
               >
                 {placeholderTitle}
               </strong>
-              <span>{placeholderDetail}</span>
+              <span className="max-w-md break-words text-ui-sm text-foreground-subtle">
+                {placeholderDetail}
+              </span>
               {(connection === 'error' || (sessionsError !== null && sessions.length === 0)) && (
-                <button type="button" className="btn btn-small" onClick={handleRetry}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 gap-1.5"
+                  onClick={handleRetry}
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
                   重试
-                </button>
+                </Button>
               )}
             </div>
           )}

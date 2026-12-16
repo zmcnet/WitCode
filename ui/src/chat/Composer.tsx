@@ -5,11 +5,14 @@ import {
   type KeyboardEvent,
 } from 'react'
 import {
-  IconArrowUp,
-  IconPaperclip,
-  IconShield,
-  IconStop,
-} from '../components/icons'
+  ArrowUp,
+  ChevronDown,
+  Cpu,
+  Paperclip,
+  ShieldCheck,
+  Square,
+} from 'lucide-react'
+import { cn } from '../components/lib/utils'
 import { MAX_MESSAGE_CHARS } from '../lib/projection'
 
 export interface ComposerMeta {
@@ -119,101 +122,138 @@ export function Composer({
   return (
     <form
       ref={onFormReady}
-      className={`chat-composer ${closed ? 'chat-composer-closed' : ''}`}
+      className={cn(
+        'chat-composer w-full flex-none pb-3 pt-1 md:pb-4',
+        closed && 'chat-composer-closed',
+      )}
       onSubmit={(event) => {
         event.preventDefault()
         submit()
       }}
     >
-      <div className="chat-composer-box">
-        <label className="sr-only" htmlFor="chat-composer-input">
-          消息输入
-        </label>
-        <textarea
-          id="chat-composer-input"
-          ref={setTextareaRef}
-          className="chat-composer-input"
-          value={value}
-          rows={MIN_ROWS}
-          maxLength={MAX_MESSAGE_CHARS}
-          placeholder={placeholder}
-          disabled={inputDisabled}
-          autoFocus={autoFocus}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-        />
+      <div className="mx-auto w-full max-w-4xl px-4 md:px-6">
+        <div
+          className={cn(
+            'chat-composer-box rounded-2xl border border-border bg-card shadow-sm transition-[border-color,box-shadow] duration-150 focus-within:border-brand/40 focus-within:ring-2 focus-within:ring-brand/10',
+            closed && 'opacity-70',
+          )}
+        >
+          <textarea
+            id="chat-composer-input"
+            ref={setTextareaRef}
+            className="chat-composer-input block w-full resize-none border-0 bg-transparent px-4 pb-1.5 pt-3.5 text-ui-base leading-6 text-foreground outline-none placeholder:text-foreground-subtlest focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            value={value}
+            rows={MIN_ROWS}
+            maxLength={MAX_MESSAGE_CHARS}
+            placeholder={placeholder}
+            aria-label="消息输入"
+            disabled={inputDisabled}
+            autoFocus={autoFocus}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={handleKeyDown}
+          />
 
-        <div className="chat-composer-bar">
-          <div className="chat-composer-tools">
-            <button
-              type="button"
-              className="chat-composer-icon-button"
-              aria-label="添加附件（即将支持）"
-              title="附件暂不支持"
-              disabled
-            >
-              <IconPaperclip />
-            </button>
-
-            <span className="chat-composer-divider" aria-hidden="true" />
-
-            <span
-              className="chat-composer-meta"
-              title={`${meta.providerLabel} · ${meta.modelLabel}`}
-            >
-              {meta.providerLabel.length > 0 && (
-                <span className="chat-composer-provider">{meta.providerLabel}</span>
-              )}
-              {meta.providerLabel.length > 0 && meta.modelLabel.length > 0 && (
-                <span className="chat-composer-sep" aria-hidden="true">/</span>
-              )}
-              {meta.modelLabel.length > 0 && (
-                <span className="chat-composer-model">{meta.modelLabel}</span>
-              )}
-            </span>
-
-            {showCount && (
-              <span className="chat-composer-count">
-                {value.length} / {MAX_MESSAGE_CHARS}
-              </span>
-            )}
-          </div>
-
-          <div className="chat-composer-actions">
-            {meta.approvalLabel.length > 0 && (
-              <span className="chat-approval-chip" title="写入与命令执行需要审批">
-                <IconShield />
-                <span>{meta.approvalLabel}</span>
-              </span>
-            )}
-            {running ? (
+          <div className="chat-composer-bar flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-0.5 md:px-3">
+            <div className="chat-composer-tools flex min-w-0 flex-1 items-center gap-1.5">
               <button
                 type="button"
-                className="chat-send-button chat-send-button-stop"
-                aria-label="取消运行"
-                title="取消运行 (Esc)"
-                onClick={onCancel}
+                className="chat-composer-icon-button inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-foreground-subtlest transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+                aria-label="添加附件（即将支持）"
+                title="附件暂不支持"
+                disabled
               >
-                <IconStop />
+                <Paperclip className="size-4" aria-hidden="true" />
               </button>
-            ) : (
-              <button
-                type="submit"
-                className="chat-send-button"
-                aria-label="发送消息"
-                title="发送 (Enter)"
-                disabled={sendDisabled}
+
+              <span
+                className="chat-composer-divider h-4 w-px shrink-0 bg-border"
+                aria-hidden="true"
+              />
+
+              <span
+                className="chat-composer-meta inline-flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-ui-sm text-foreground-subtle"
+                title={`${meta.providerLabel} · ${meta.modelLabel}`}
               >
-                <IconArrowUp />
-              </button>
-            )}
+                <Cpu
+                  className="size-3.5 shrink-0 text-foreground-subtlest"
+                  aria-hidden="true"
+                />
+                {meta.providerLabel.length > 0 && (
+                  <span className="chat-composer-provider max-w-32 truncate">
+                    {meta.providerLabel}
+                  </span>
+                )}
+                {meta.providerLabel.length > 0 && meta.modelLabel.length > 0 && (
+                  <span
+                    className="chat-composer-sep text-foreground-subtlest"
+                    aria-hidden="true"
+                  >
+                    /
+                  </span>
+                )}
+                {meta.modelLabel.length > 0 && (
+                  <span className="chat-composer-model max-w-40 truncate font-medium text-foreground">
+                    {meta.modelLabel}
+                  </span>
+                )}
+                <ChevronDown
+                  className="size-3 shrink-0 text-foreground-subtlest"
+                  aria-hidden="true"
+                />
+              </span>
+
+              {showCount && (
+                <span className="chat-composer-count ml-1 shrink-0 font-mono text-ui-xs tabular-nums text-warning">
+                  {value.length} / {MAX_MESSAGE_CHARS}
+                </span>
+              )}
+            </div>
+
+            <div className="chat-composer-actions flex shrink-0 items-center gap-2">
+              {meta.approvalLabel.length > 0 && (
+                <span
+                  className="chat-approval-chip inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-background px-2 py-1 text-ui-xs text-foreground-subtle"
+                  title="写入与命令执行需要审批"
+                >
+                  <ShieldCheck
+                    className="size-3.5 shrink-0 text-foreground-subtlest"
+                    aria-hidden="true"
+                  />
+                  <span>{meta.approvalLabel}</span>
+                </span>
+              )}
+              {running ? (
+                <button
+                  type="button"
+                  className="chat-send-button chat-send-button-stop inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive text-destructive-foreground transition-colors hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/30"
+                  aria-label="取消运行"
+                  title="取消运行 (Esc)"
+                  onClick={onCancel}
+                >
+                  <Square className="size-3.5 fill-current" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="chat-send-button inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-foreground-inverse transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-30"
+                  aria-label="发送消息"
+                  title="发送 (Enter)"
+                  disabled={sendDisabled}
+                >
+                  <ArrowUp className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      <p className="chat-composer-hint" aria-hidden="true">
-        Enter 发送 · Shift+Enter 换行 · Esc 取消运行
-      </p>
+        <p
+          className="chat-composer-hint mt-1.5 px-1 text-ui-xs text-foreground-subtlest"
+          aria-hidden="true"
+        >
+          Enter 发送 · Shift+Enter 换行 · Esc 取消运行
+        </p>
+      </div>
     </form>
   )
 }

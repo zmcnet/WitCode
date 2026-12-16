@@ -1,5 +1,36 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
+import {
+  Archive,
+  ArrowLeft,
+  BarChart3,
+  Bot,
+  Boxes,
+  Brain,
+  Cable,
+  ChevronRight,
+  FolderKanban,
+  GitBranch,
+  Globe,
+  KeyRound,
+  Keyboard,
+  LoaderCircle,
+  Monitor,
+  Palette,
+  Puzzle,
+  RefreshCw,
+  Save,
+  Share2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Smartphone,
+  Sparkles,
+  SquareTerminal,
+  Webhook,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { cn } from '@/components/lib/utils'
+import { Button } from '@/components/ui/button'
 import {
   isPricingConfigured,
   type PricingConfig,
@@ -30,6 +61,7 @@ import {
   readActiveSessionId,
   type ShareApi,
 } from './share'
+import { SettingsBanner } from './SettingsUi'
 import { SettingsSearch } from './SettingsSearch'
 import {
   THEME_CHANGED_EVENT,
@@ -105,166 +137,30 @@ type SettingsTab =
 
 type SettingsGroup = 'basics' | 'agent' | 'data'
 
-/* Inline 16px glyphs keep the settings nav dependency-free. */
-function NavIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {children}
-    </svg>
-  )
-}
-
-const NAV_ICONS: Record<SettingsTab, ReactNode> = {
-  general: (
-    <NavIcon>
-      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="8" cy="17" r="2" />
-    </NavIcon>
-  ),
-  appearance: (
-    <NavIcon>
-      <path d="M12 3a9 9 0 100 18c1.4 0 2-.9 2-1.9 0-.8-.4-1.3-.4-2 0-1 .8-1.8 2-1.8h1.6A4.8 4.8 0 0022 10.5C22 6.4 17.5 3 12 3z" />
-      <circle cx="7.5" cy="10" r="1" />
-      <circle cx="10" cy="6.8" r="1" />
-      <circle cx="14.5" cy="6.8" r="1" />
-    </NavIcon>
-  ),
-  model: (
-    <NavIcon>
-      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
-      <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
-    </NavIcon>
-  ),
-  secrets: (
-    <NavIcon>
-      <rect x="4.5" y="10" width="15" height="10" rx="2.5" />
-      <path d="M8 10V7.5a4 4 0 018 0V10M12 14v2" />
-    </NavIcon>
-  ),
-  browser: (
-    <NavIcon>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.3 3.6 8.5S14.4 18.1 12 20.5C9.6 18.1 8.4 15.2 8.4 12S9.6 5.9 12 3.5z" />
-    </NavIcon>
-  ),
-  computer: (
-    <NavIcon>
-      <rect x="3.5" y="4.5" width="17" height="12" rx="2" />
-      <path d="M8.5 20h7M12 16.5V20" />
-    </NavIcon>
-  ),
-  remote: (
-    <NavIcon>
-      <rect x="7" y="3.5" width="10" height="17" rx="2" />
-      <path d="M11 17.5h2M3 8.5a13 13 0 010 7M21 8.5a13 13 0 000 7" />
-    </NavIcon>
-  ),
-  shortcuts: (
-    <NavIcon>
-      <rect x="2.5" y="6" width="19" height="12" rx="2" />
-      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9.5 14h5" />
-    </NavIcon>
-  ),
-  behavior: (
-    <NavIcon>
-      <path d="M4 6h16M4 12h16M4 18h16" />
-      <circle cx="9" cy="6" r="2" />
-      <circle cx="15" cy="12" r="2" />
-      <circle cx="7" cy="18" r="2" />
-    </NavIcon>
-  ),
-  memory: (
-    <NavIcon>
-      <path d="M9 4.5a3 3 0 00-3 3v.4A3 3 0 004.5 11a3 3 0 001 2.2A3 3 0 006 18a3 3 0 003 2 3 3 0 003-3V6a2.5 2.5 0 00-3-1.5z" />
-      <path d="M15 4.5a3 3 0 013 3v.4A3 3 0 0119.5 11a3 3 0 01-1 2.2A3 3 0 0118 18a3 3 0 01-3 2" />
-    </NavIcon>
-  ),
-  subagents: (
-    <NavIcon>
-      <circle cx="9" cy="8" r="3" />
-      <path d="M3.5 19c.7-3 2.9-4.5 5.5-4.5S13.8 16 14.5 19" />
-      <circle cx="17.5" cy="9.5" r="2.5" />
-      <path d="M15.8 14.6c2.5-.3 4.3 1.2 4.7 3.4" />
-    </NavIcon>
-  ),
-  plugins: (
-    <NavIcon>
-      <path d="M10 4.5a2 2 0 013.9-.6c.2.6.3 1.3.3 2.1H18a1.5 1.5 0 011.5 1.5v3.8c.8 0 1.5.1 2.1.3a2 2 0 01-.6 3.9c-.5.1-1 .1-1.5.1V18a1.5 1.5 0 01-1.5 1.5h-3.8c0 .8-.1 1.5-.3 2.1a2 2 0 01-3.9-.6c-.1-.5-.1-1-.1-1.5H6A1.5 1.5 0 014.5 18v-3.8c-.8 0-1.5-.1-2.1-.3a2 2 0 01.6-3.9c.5-.1 1-.1 1.5-.1V6A1.5 1.5 0 016 4.5h4z" />
-    </NavIcon>
-  ),
-  mcp: (
-    <NavIcon>
-      <path d="M9 3.5v5M15 3.5v5M7 8.5h10v4a5 5 0 01-10 0v-4zM12 17.5v3" />
-    </NavIcon>
-  ),
-  skills: (
-    <NavIcon>
-      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
-      <path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8L18 16z" />
-    </NavIcon>
-  ),
-  commands: (
-    <NavIcon>
-      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
-      <path d="M7 9l3 3-3 3M12.5 15H17" />
-    </NavIcon>
-  ),
-  hooks: (
-    <NavIcon>
-      <path d="M10 13a4 4 0 005.7 0l2.6-2.6a4 4 0 00-5.7-5.7L11.3 6" />
-      <path d="M14 11a4 4 0 00-5.7 0l-2.6 2.6a4 4 0 005.7 5.7L12.7 18" />
-    </NavIcon>
-  ),
-  dataSync: (
-    <NavIcon>
-      <path d="M20 7h-5V2M4 17h5v5" />
-      <path d="M5.3 9A7.5 7.5 0 0118 6.5L20 7M18.7 15A7.5 7.5 0 016 17.5L4 17" />
-    </NavIcon>
-  ),
-  usage: (
-    <NavIcon>
-      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-    </NavIcon>
-  ),
-  projects: (
-    <NavIcon>
-      <path d="M3.5 6.5A1.5 1.5 0 015 5h4l2 2h8a1.5 1.5 0 011.5 1.5v9A1.5 1.5 0 0119 19H5a1.5 1.5 0 01-1.5-1.5v-11z" />
-    </NavIcon>
-  ),
-  worktrees: (
-    <NavIcon>
-      <circle cx="6" cy="6" r="2.5" />
-      <circle cx="18" cy="6" r="2.5" />
-      <circle cx="12" cy="18" r="2.5" />
-      <path d="M6 8.5v3a2 2 0 002 2h4M18 8.5v3a2 2 0 01-2 2h-4M12 13.5v2" />
-    </NavIcon>
-  ),
-  archive: (
-    <NavIcon>
-      <rect x="3.5" y="4" width="17" height="5" rx="1.5" />
-      <path d="M5 9v9.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V9M10 13h4" />
-    </NavIcon>
-  ),
-  share: (
-    <NavIcon>
-      <circle cx="6.5" cy="12" r="2.5" />
-      <circle cx="17.5" cy="6" r="2.5" />
-      <circle cx="17.5" cy="18" r="2.5" />
-      <path d="M8.8 10.9l6.4-3.6M8.8 13.1l6.4 3.6" />
-    </NavIcon>
-  ),
+/** ZCode-style Lucide glyphs for the grouped navigation rail. */
+const NAV_ICONS: Record<SettingsTab, LucideIcon> = {
+  general: SlidersHorizontal,
+  appearance: Palette,
+  model: Boxes,
+  secrets: KeyRound,
+  browser: Globe,
+  computer: Monitor,
+  remote: Smartphone,
+  shortcuts: Keyboard,
+  behavior: ShieldCheck,
+  memory: Brain,
+  subagents: Bot,
+  plugins: Puzzle,
+  mcp: Cable,
+  skills: Sparkles,
+  commands: SquareTerminal,
+  hooks: Webhook,
+  dataSync: RefreshCw,
+  usage: BarChart3,
+  projects: FolderKanban,
+  worktrees: GitBranch,
+  archive: Archive,
+  share: Share2,
 }
 
 const SETTINGS_GROUPS: ReadonlyArray<{ id: SettingsGroup; label: string }> = [
@@ -487,25 +383,6 @@ const TABS: readonly {
   },
 ]
 
-function BackIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M15 5l-7 7 7 7" />
-    </svg>
-  )
-}
-
 const SETTINGS_EXIT_MS = 160
 
 /** Pages whose draft fields are persisted by the header save action. */
@@ -515,7 +392,6 @@ const SAVE_TABS: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
   'secrets',
   'memory',
 ])
-
 
 /** Subscribes to the shared theme preference (same tab + other tabs). */
 function subscribeThemeChoice(onStoreChange: () => void): () => void {
@@ -978,30 +854,42 @@ export function SettingsPanel({
 
   return (
     <div
-      className={`settings-overlay ${closing ? 'is-closing' : ''}`}
+      className={cn(
+        'settings-overlay bg-background text-foreground',
+        closing && 'is-closing',
+      )}
       role="presentation"
       aria-hidden={!open || undefined}
       data-state={open ? 'open' : 'closed'}
       inert={!open || undefined}
     >
       <div
-        className="settings-shell"
+        className="settings-shell grid h-full min-h-0 w-full grid-cols-[68px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] lg:grid-cols-[268px_minmax(0,1fr)] max-[760px]:grid-cols-[60px_minmax(0,1fr)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
       >
-        <aside className="settings-sidebar">
-          <div className="settings-sidebar-top">
-            <button
+        <aside className="settings-sidebar flex min-h-0 min-w-0 flex-col border-r border-border/50 bg-sidebar">
+          <div
+            className="h-12 shrink-0 [app-region:drag]"
+            aria-hidden="true"
+          />
+
+          <div className="px-2 pb-2 pt-2">
+            <Button
               type="button"
-              className="settings-back"
+              variant="ghost"
+              size="lg"
+              className="settings-back m-1 w-[calc(100%-0.5rem)] justify-start gap-2 rounded-xl bg-surface px-1.5 text-remote-foreground-muted hover:bg-surface-hover hover:text-foreground max-lg:mx-auto max-lg:size-10 max-lg:justify-center max-lg:px-0"
               onClick={handleClose}
               aria-label="返回工作区"
               title="返回工作区"
             >
-              <BackIcon />
-              <span className="settings-back-label">返回工作区</span>
-            </button>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span className="settings-back-label max-lg:sr-only">
+                返回工作区
+              </span>
+            </Button>
           </div>
 
           <SettingsSearch
@@ -1012,42 +900,60 @@ export function SettingsPanel({
 
           <nav
             ref={navRef}
-            className="settings-nav"
+            className="settings-nav flex flex-1 flex-col gap-4 overflow-y-auto px-2 pb-3 max-lg:gap-2"
             aria-label="设置分页"
           >
-            {SETTINGS_GROUPS.map((group) => (
+            {SETTINGS_GROUPS.map((group, groupIndex) => (
               <div
                 key={group.id}
-                className="settings-nav-group"
+                className={cn(
+                  'flex flex-col gap-1',
+                  groupIndex > 0 &&
+                    'max-lg:border-t max-lg:border-border max-lg:pt-3',
+                )}
                 role="group"
                 aria-labelledby={`settings-group-${group.id}`}
               >
                 <span
                   id={`settings-group-${group.id}`}
-                  className="settings-nav-group-label"
+                  className="settings-nav-group-label block px-2.5 pb-1 text-ui-sm font-medium text-foreground-subtlest max-lg:sr-only"
                 >
                   {group.label}
                 </span>
                 {TABS.filter((item) => item.group === group.id).map((item) => {
-                  const selected = tab === item.id
+                  const isActive = tab === item.id
+                  const Icon = NAV_ICONS[item.id]
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      className={`settings-nav-item ${
-                        selected ? 'is-active' : ''
-                      } ${item.subpage ? 'is-subpage' : ''}`}
+                      className={cn(
+                        'settings-nav-item flex h-8 w-full items-center gap-2 rounded-xl px-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused/40',
+                        'max-lg:mx-auto max-lg:size-10 max-lg:justify-center max-lg:px-0',
+                        'max-[760px]:size-9',
+                        isActive
+                          ? 'is-active bg-selected text-foreground'
+                          : 'text-foreground-subtle hover:bg-hover hover:text-foreground',
+                        item.subpage && 'is-subpage',
+                      )}
                       aria-label={item.label}
                       title={item.label}
-                      aria-current={selected ? 'page' : undefined}
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => setTab(item.id)}
                     >
-                      <span className="settings-nav-icon" aria-hidden="true">
-                        {NAV_ICONS[item.id]}
+                      <span
+                        className="settings-nav-icon flex size-4 shrink-0 items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <Icon className="size-4" />
                       </span>
-                      <span className="settings-nav-text">
-                        <span className="settings-nav-label">{item.label}</span>
-                        <span className="settings-nav-hint">{item.hint}</span>
+                      <span className="settings-nav-text flex min-w-0 flex-1 flex-col max-lg:sr-only">
+                        <span className="settings-nav-label truncate text-ui-base leading-5">
+                          {item.label}
+                        </span>
+                        <span className="settings-nav-hint hidden">
+                          {item.hint}
+                        </span>
                       </span>
                     </button>
                   )
@@ -1056,53 +962,85 @@ export function SettingsPanel({
             ))}
           </nav>
 
-          <div className="settings-sidebar-foot">
+          <div className="settings-sidebar-foot mt-auto flex shrink-0 flex-col gap-1.5 border-t border-border/50 px-4 py-3 max-lg:hidden">
             <span
-              className={`settings-mode-chip ${
-                settingsApi.mode === 'mock' ? 'is-mock' : ''
-              }`}
+              className={cn(
+                'settings-mode-chip inline-flex w-fit items-center rounded-md border px-2 py-0.5 text-ui-xs font-medium',
+                settingsApi.mode === 'mock'
+                  ? 'is-mock border-warning/40 bg-warning-surface text-warning-surface-foreground'
+                  : 'border-border bg-surface text-foreground-subtle',
+              )}
             >
               {settingsApi.mode === 'mock' ? 'Mock 模式' : '本机模式'}
             </span>
-            <span className="settings-foot-note">设置只保存在本机</span>
+            <span className="settings-foot-note text-ui-xs text-foreground-subtlest">
+              设置只保存在本机
+            </span>
           </div>
         </aside>
 
-        <div className="settings-main" data-active-tab={tab}>
-          <header className="settings-content-head">
-            <div className="settings-content-head-inner">
-              <div className="settings-content-heading">
-                <div className="settings-crumb" aria-label="当前位置">
-                  <span>设置</span>
-                  <span className="settings-crumb-sep" aria-hidden="true">
-                    /
-                  </span>
-                  {activePage?.parentLabel !== undefined && (
-                    <>
-                      <span>{activePage.parentLabel}</span>
-                      <span className="settings-crumb-sep" aria-hidden="true">
-                        /
-                      </span>
-                    </>
-                  )}
-                  <span aria-current="page">{activeTitle}</span>
-                </div>
-                <h1 id="settings-title" className="settings-content-title">
+        <div
+          className="settings-main flex min-h-0 min-w-0 flex-col bg-background"
+          data-active-tab={tab}
+        >
+          <header className="settings-content-head shrink-0 border-b border-border/50 bg-background">
+            <div className="flex h-12 shrink-0 items-center [app-region:drag]">
+              <nav
+                aria-label="当前位置"
+                className="settings-crumb pointer-events-none flex h-full min-w-0 items-center gap-1 overflow-hidden px-4 text-ui-base text-foreground-subtle lg:px-8"
+              >
+                <span className="truncate">设置</span>
+                <ChevronRight
+                  className="size-3.5 shrink-0 text-foreground-subtlest"
+                  aria-hidden="true"
+                />
+                {activePage?.parentLabel !== undefined && (
+                  <>
+                    <span className="truncate">{activePage.parentLabel}</span>
+                    <ChevronRight
+                      className="size-3.5 shrink-0 text-foreground-subtlest"
+                      aria-hidden="true"
+                    />
+                  </>
+                )}
+                <span
+                  aria-current="page"
+                  className="truncate px-1 text-foreground"
+                >
+                  {activeTitle}
+                </span>
+              </nav>
+            </div>
+
+            <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pb-5 lg:flex-row lg:items-start lg:justify-between lg:px-8">
+              <div className="settings-content-heading flex min-w-0 flex-col gap-1.5">
+                <h1
+                  id="settings-title"
+                  className="settings-content-title text-ui-settings-title font-semibold tracking-tight text-foreground lg:text-ui-settings-title-lg"
+                >
                   {activeTitle}
                 </h1>
-                <p className="settings-content-desc">
+                <p className="settings-content-desc text-ui-base leading-6 text-foreground-subtle">
                   {activeDescription}
                 </p>
               </div>
-              <div className="settings-header-actions">
+
+              <div className="settings-header-actions flex shrink-0 flex-wrap items-center justify-end gap-2 [app-region:no-drag]">
                 {busyLabel && (
-                  <span className="settings-busy" role="status">
+                  <span
+                    className="settings-busy inline-flex items-center gap-1.5 text-ui-sm text-warning"
+                    role="status"
+                  >
+                    <LoaderCircle
+                      className="size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
                     {busyLabel}
                   </span>
                 )}
-                <button
+                <Button
                   type="button"
-                  className="btn btn-primary"
+                  size="lg"
                   onClick={() => void saveSettings()}
                   disabled={
                     busy !== null || draft === null || !SAVE_TABS.has(tab)
@@ -1113,175 +1051,187 @@ export function SettingsPanel({
                       : '当前分页没有需要保存的设置'
                   }
                 >
+                  <Save className="size-4" aria-hidden="true" />
                   保存设置
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  className="btn btn-ghost"
+                  variant="outline"
+                  size="lg"
                   onClick={handleClose}
                   aria-label="关闭设置"
                 >
-                  关闭
-                </button>
+                  <X className="size-4" aria-hidden="true" />
+                  关闭设置
+                </Button>
               </div>
             </div>
           </header>
 
-          <div className="settings-content">
-            {settingsApi.mode === 'mock' && (
-              <div className="settings-banner settings-banner-mock">
-                Mock 模式：设置与密钥只保存在内存，不会写入磁盘，也不会调用模型。
-              </div>
-            )}
+          <div className="settings-content min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+            <div className="settings-content-inner mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pb-12 pt-6 lg:px-8">
+              {settingsApi.mode === 'mock' && (
+                <SettingsBanner tone="warning" className="settings-banner-mock">
+                  <span className="min-w-0">
+                    Mock 模式：设置与密钥只保存在内存，不会写入磁盘，也不会调用模型。
+                  </span>
+                </SettingsBanner>
+              )}
 
-            {error && (
-              <div
-                className="settings-banner settings-banner-error"
-                role="alert"
-              >
-                {error}
-              </div>
-            )}
-            {notice && (
-              <div className="settings-banner settings-banner-ok" role="status">
-                {notice}
-              </div>
-            )}
+              {error && (
+                <SettingsBanner
+                  tone="destructive"
+                  role="alert"
+                  className="settings-banner-error"
+                >
+                  <span className="min-w-0">{error}</span>
+                </SettingsBanner>
+              )}
+              {notice && (
+                <SettingsBanner
+                  tone="success"
+                  role="status"
+                  className="settings-banner-ok"
+                >
+                  <span className="min-w-0">{notice}</span>
+                </SettingsBanner>
+              )}
 
-            {tab === 'general' && (
-              <RegularSection
-                draft={draft}
-                budgetNeedsPricing={budgetNeedsPricing}
-                activeProvider={activeProvider}
-                updateSettings={updateSettings}
-              />
-            )}
+              {tab === 'general' && (
+                <RegularSection
+                  draft={draft}
+                  budgetNeedsPricing={budgetNeedsPricing}
+                  activeProvider={activeProvider}
+                  updateSettings={updateSettings}
+                />
+              )}
 
-            {tab === 'appearance' && (
-              <AppearanceSection
-                theme={theme}
-                onThemeChange={changeTheme}
-              />
-            )}
+              {tab === 'appearance' && (
+                <AppearanceSection
+                  theme={theme}
+                  onThemeChange={changeTheme}
+                />
+              )}
 
-            {tab === 'model' && (
-              <ProvidersSection
-                draft={draft}
-                selectedId={selectedId}
-                selected={selected}
-                configured={configured}
-                busy={busy}
-                testResult={testResult}
-                testHint={testHint}
-                onSelect={selectProvider}
-                onAdd={addProvider}
-                onRemove={removeProvider}
-                onRename={renameProvider}
-                onUpdate={updateProvider}
-                onUpdatePricing={updatePricing}
-                onUpdateSettings={updateSettings}
-                onTest={() => void testConnection()}
-              />
-            )}
+              {tab === 'model' && (
+                <ProvidersSection
+                  draft={draft}
+                  selectedId={selectedId}
+                  selected={selected}
+                  configured={configured}
+                  busy={busy}
+                  testResult={testResult}
+                  testHint={testHint}
+                  onSelect={selectProvider}
+                  onAdd={addProvider}
+                  onRemove={removeProvider}
+                  onRename={renameProvider}
+                  onUpdate={updateProvider}
+                  onUpdatePricing={updatePricing}
+                  onUpdateSettings={updateSettings}
+                  onTest={() => void testConnection()}
+                />
+              )}
 
-            {tab === 'secrets' && (
-              <SecretsSection
-                loading={view === null}
-                secrets={secrets}
-                providers={draft?.providers ?? []}
-                selectedId={selectedId}
-                selected={selected}
-                configured={configured}
-                password={password}
-                confirmPassword={confirmPassword}
-                apiKey={apiKey}
-                busy={busy}
-                onPasswordChange={setPassword}
-                onConfirmPasswordChange={setConfirmPassword}
-                onApiKeyChange={setApiKey}
-                onSelectProvider={selectProvider}
-                onInitialize={() => void initializeSecrets()}
-                onUnlock={() => void unlockSecrets()}
-                onLock={() => void lockSecrets()}
-                onStoreKey={() => void storeApiKey()}
-                onClearKey={() => void clearApiKey()}
-              />
-            )}
+              {tab === 'secrets' && (
+                <SecretsSection
+                  loading={view === null}
+                  secrets={secrets}
+                  providers={draft?.providers ?? []}
+                  selectedId={selectedId}
+                  selected={selected}
+                  configured={configured}
+                  password={password}
+                  confirmPassword={confirmPassword}
+                  apiKey={apiKey}
+                  busy={busy}
+                  onPasswordChange={setPassword}
+                  onConfirmPasswordChange={setConfirmPassword}
+                  onApiKeyChange={setApiKey}
+                  onSelectProvider={selectProvider}
+                  onInitialize={() => void initializeSecrets()}
+                  onUnlock={() => void unlockSecrets()}
+                  onLock={() => void lockSecrets()}
+                  onStoreKey={() => void storeApiKey()}
+                  onClearKey={() => void clearApiKey()}
+                />
+              )}
 
-            {tab === 'browser' && (
-              <PlaceholderSection
-                title="浏览器控制"
-                hint="该能力尚未实现（P15+ 浏览器插件）。"
-              />
-            )}
-            {tab === 'computer' && (
-              <PlaceholderSection
-                title="电脑控制"
-                hint="该能力尚未实现。"
-              />
-            )}
-            {tab === 'remote' && (
-              <PlaceholderSection
-                title="远程设备"
-                hint="该能力尚未实现。"
-              />
-            )}
-            {tab === 'shortcuts' && <ShortcutsSection />}
+              {tab === 'browser' && (
+                <PlaceholderSection
+                  title="浏览器控制"
+                  hint="该能力尚未实现（P15+ 浏览器插件）。"
+                />
+              )}
+              {tab === 'computer' && (
+                <PlaceholderSection
+                  title="电脑控制"
+                  hint="该能力尚未实现。"
+                />
+              )}
+              {tab === 'remote' && (
+                <PlaceholderSection
+                  title="远程设备"
+                  hint="该能力尚未实现。"
+                />
+              )}
+              {tab === 'shortcuts' && <ShortcutsSection />}
 
-            {tab === 'behavior' && <BehaviorSection draft={draft} />}
-            {tab === 'memory' && (
-              <MemorySettingsSection
-                draft={draft}
-                updateSettings={updateSettings}
-              />
-            )}
-            {tab === 'subagents' && (
-              <PlaceholderSection
-                title="子智能体"
-                hint="该能力尚未实现。"
-              />
-            )}
-            {tab === 'plugins' && (
-              <div className="settings-embedded-panel">
-                <PluginPanel api={plugins} />
-              </div>
-            )}
-            {tab === 'mcp' && <McpServersSection api={mcp} />}
-            {tab === 'skills' && (
-              <PlaceholderSection title="技能" hint="该能力尚未实现。" />
-            )}
-            {tab === 'commands' && (
-              <PlaceholderSection title="命令" hint="该能力尚未实现。" />
-            )}
-            {tab === 'hooks' && (
-              <PlaceholderSection title="钩子" hint="该能力尚未实现。" />
-            )}
+              {tab === 'behavior' && <BehaviorSection draft={draft} />}
+              {tab === 'memory' && (
+                <MemorySettingsSection
+                  draft={draft}
+                  updateSettings={updateSettings}
+                />
+              )}
+              {tab === 'subagents' && (
+                <PlaceholderSection
+                  title="子智能体"
+                  hint="该能力尚未实现。"
+                />
+              )}
+              {tab === 'plugins' && (
+                <div className="settings-embedded-panel flex min-w-0 flex-col gap-6">
+                  <PluginPanel api={plugins} />
+                </div>
+              )}
+              {tab === 'mcp' && <McpServersSection api={mcp} />}
+              {tab === 'skills' && (
+                <PlaceholderSection title="技能" hint="该能力尚未实现。" />
+              )}
+              {tab === 'commands' && (
+                <PlaceholderSection title="命令" hint="该能力尚未实现。" />
+              )}
+              {tab === 'hooks' && (
+                <PlaceholderSection title="钩子" hint="该能力尚未实现。" />
+              )}
 
-            {tab === 'dataSync' && (
-              <PlaceholderSection
-                title="数据同步"
-                hint="该能力尚未实现。"
-              />
-            )}
-            {tab === 'usage' && <UsageSection api={sessionData} />}
-            {tab === 'projects' && (
-              <ProjectsSection
-                api={sessionData}
-                workspaceRoot={draft?.workspace_root ?? null}
-              />
-            )}
-            {tab === 'worktrees' && (
-              <PlaceholderSection title="Worktrees" hint="该能力尚未实现。" />
-            )}
-            {tab === 'archive' && (
-              <PlaceholderSection
-                title="归档管理"
-                hint="该能力尚未实现。"
-              />
-            )}
-            {tab === 'share' && (
-              <ShareSection api={share} sessionId={shareSessionId} />
-            )}
+              {tab === 'dataSync' && (
+                <PlaceholderSection
+                  title="数据同步"
+                  hint="该能力尚未实现。"
+                />
+              )}
+              {tab === 'usage' && <UsageSection api={sessionData} />}
+              {tab === 'projects' && (
+                <ProjectsSection
+                  api={sessionData}
+                  workspaceRoot={draft?.workspace_root ?? null}
+                />
+              )}
+              {tab === 'worktrees' && (
+                <PlaceholderSection title="Worktrees" hint="该能力尚未实现。" />
+              )}
+              {tab === 'archive' && (
+                <PlaceholderSection
+                  title="归档管理"
+                  hint="该能力尚未实现。"
+                />
+              )}
+              {tab === 'share' && (
+                <ShareSection api={share} sessionId={shareSessionId} />
+              )}
+            </div>
           </div>
         </div>
       </div>

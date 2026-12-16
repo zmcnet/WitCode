@@ -1,0 +1,109 @@
+/*
+ * ZCode 设计基础层 —— 基础排版 / 滚动条 / 选区 / 焦点规则。
+ * 全部放在 @layer base：现有旧 UI 的未分层 styles.css 仍优先于这里，
+ * 不会改变旧页面的既有视觉；新 ZCode 页面（不再加载旧 CSS 后）获得 ZCode 基线。
+ */
+@layer base {
+  html {
+    background-color: var(--color-background);
+    font-family: var(--zcode-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: var(--zcode-font-sans);
+    color: var(--color-foreground);
+    line-height: 1.5;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-brand) 20%, transparent);
+  }
+
+  /* 浏览器默认焦点环替换为 ZCode 语义环；组件上的 outline-none / ring-* 由 utilities 层接管。 */
+  *:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-ring) 60%, transparent);
+    outline-offset: 1px;
+  }
+
+  /* 统一原生滚动条：透明轨道 + 圆角 thumb（ZCode 原生滚动条规范）。 */
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    min-width: 32px;
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background: var(--color-border);
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@layer utilities {
+  /* 中文按短语换行，避免窄容器拆词。 */
+  .text-wrap-phrase {
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-break: strict;
+    text-wrap: pretty;
+  }
+
+  @supports (word-break: auto-phrase) {
+    .text-wrap-phrase {
+      word-break: auto-phrase;
+    }
+  }
+
+  .animated-gradient-text {
+    display: inline-block;
+    background: linear-gradient(
+      90deg,
+      var(--animated-gradient-text-strong) 0%,
+      var(--animated-gradient-text-strong) 34%,
+      var(--animated-gradient-text-soft) 50%,
+      var(--animated-gradient-text-strong) 66%,
+      var(--animated-gradient-text-strong) 100%
+    );
+    background-size: 300% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    animation: gradient-flow 4s linear infinite;
+    will-change: background-position;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
+  @keyframes gradient-flow {
+    0% {
+      background-position: 100% 0;
+    }
+
+    50% {
+      background-position: 0% 0;
+    }
+
+    100% {
+      background-position: 0% 0;
+    }
+  }
+}

@@ -7,6 +7,33 @@ import {
   type FormEvent,
 } from 'react'
 import {
+  Cpu,
+  LockKeyhole,
+  Pin,
+  PinOff,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Square,
+  Terminal,
+  X,
+} from 'lucide-react'
+import { cn } from '../components/lib/utils'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
+import {
+  chipBaseClass,
+  errorAlertClass,
+  fieldLabelClass,
+  ghostActionClass,
+  hintClass,
+  infoChipClass,
+  neutralChipClass,
+  noticeAlertClass,
+  successChipClass,
+  warningChipClass,
+} from '../panels/fieldStyles'
+import {
   RUNTIME_SEND_LABELS,
   RUNTIME_SOURCE_LABELS,
   RUNTIME_STATUS_LABELS,
@@ -62,6 +89,29 @@ interface RuntimePane {
   sendText: string
   sending: boolean
   sendResult: RuntimeSendResult | null
+}
+
+const STATUS_TONE: Record<RuntimeStatus, string> = {
+  idle: successChipClass,
+  working: infoChipClass,
+  blocked: warningChipClass,
+  unknown: neutralChipClass,
+}
+
+const SOURCE_TONE: Record<RuntimeStateSource | 'none', string> = {
+  hook: successChipClass,
+  osc: infoChipClass,
+  screen: neutralChipClass,
+  process: neutralChipClass,
+  none: neutralChipClass,
+}
+
+const SEND_TONE: Record<RuntimeSendResult['outcome'], string> = {
+  approved: 'border-success/30 bg-success-surface text-success-surface-foreground',
+  rejected: 'border-warning/40 bg-warning-surface text-warning-surface-foreground',
+  error:
+    'border-destructive/40 bg-destructive-surface text-destructive-surface-foreground',
+  pending: 'border-border bg-surface text-foreground-subtle',
 }
 
 function emptyPane(
@@ -631,6 +681,7 @@ export function RuntimePanel({
     const statusLabel = RUNTIME_STATUS_LABELS[pane.status]
     const sourceLabel =
       pane.source === null ? '无信号' : RUNTIME_SOURCE_LABELS[pane.source]
+    const sourceTone = SOURCE_TONE[pane.source ?? 'none']
     const canSend =
       pane.running &&
       pane.runtimeId !== null &&
@@ -643,29 +694,43 @@ export function RuntimePanel({
     return (
       <article
         key={pane.paneId}
-        className="runtime-pane"
+        className="runtime-pane flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-2.5"
         aria-label={`外部运行时 ${paneName}`}
       >
-        <header className="runtime-pane-head">
-          <div className="runtime-pane-title">
-            <span className="runtime-pane-name">{paneName}</span>
-            <span className="runtime-pane-id" title={pane.paneId}>
+        <header className="runtime-pane-head flex min-w-0 flex-col gap-1.5">
+          <div className="runtime-pane-title flex min-w-0 flex-wrap items-baseline gap-1.5">
+            <span className="runtime-pane-name text-ui-sm font-medium text-foreground">
+              {paneName}
+            </span>
+            <span
+              className="runtime-pane-id min-w-0 truncate font-mono text-ui-2xs text-foreground-subtlest"
+              title={pane.paneId}
+            >
               {pane.paneId}
             </span>
           </div>
-          <div className="runtime-pane-badges">
+          <div className="runtime-pane-badges flex min-w-0 flex-wrap items-center gap-1.5">
             <span
-              className={`runtime-status runtime-status-${pane.status}`}
+              className={cn(
+                'runtime-status inline-flex h-5 items-center gap-1 rounded-full border border-transparent px-2 text-ui-2xs font-medium whitespace-nowrap',
+                `runtime-status-${pane.status}`,
+                STATUS_TONE[pane.status],
+              )}
               title={pane.explain}
               aria-label={`状态：${statusLabel}${pane.source === null ? '' : `，来源 ${sourceLabel}`}${pane.ruleId === null ? '' : `，规则 ${pane.ruleId}`}`}
             >
-              <span className="runtime-status-dot" aria-hidden="true" />
+              <span
+                className="runtime-status-dot size-1.5 rounded-full bg-current"
+                aria-hidden="true"
+              />
               {statusLabel}
             </span>
             <span
-              className={`runtime-status-meta runtime-status-source-${
-                pane.source ?? 'none'
-              }`}
+              className={cn(
+                'runtime-status-meta inline-flex h-5 items-center rounded-full border px-1.5 font-mono text-ui-2xs leading-none whitespace-nowrap',
+                `runtime-status-source-${pane.source ?? 'none'}`,
+                sourceTone,
+              )}
               title={pane.explain}
             >
               {sourceLabel}
@@ -673,7 +738,14 @@ export function RuntimePanel({
               {pane.fallback ? ' · fallback' : ''}
             </span>
             {pane.pinned && (
-              <span className="runtime-pin-badge" title="pinned：不会被自动替换">
+              <span
+                className={cn(
+                  'runtime-pin-badge font-mono',
+                  chipBaseClass,
+                  'border-border bg-accent text-foreground',
+                )}
+                title="pinned：不会被自动替换"
+              >
                 pinned
               </span>
             )}
@@ -681,80 +753,114 @@ export function RuntimePanel({
         </header>
 
         {pane.stateError !== null && (
-          <div className="runtime-inline-error" role="alert">
+          <div
+            className={cn('runtime-inline-error', errorAlertClass)}
+            role="alert"
+          >
             <span>状态读取失败：{pane.stateError}</span>
-            <button
+            <Button
               type="button"
-              className="runtime-link-button"
+              variant="ghost"
+              size="xs"
+              className="runtime-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={() => void refreshState(pane)}
             >
               重试状态
-            </button>
+            </Button>
           </div>
         )}
 
         {pane.resumeUnavailable && (
-          <div className="runtime-resume-note" role="status">
-            <div className="runtime-resume-text">
-              <strong>无法恢复会话</strong>
-              <span>
+          <div
+            className={cn(
+              'runtime-resume-note flex items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-surface p-2 text-ui-xs leading-5 text-warning-surface-foreground',
+            )}
+            role="status"
+          >
+            <div className="runtime-resume-text flex min-w-0 flex-col gap-0.5">
+              <strong className="text-ui-xs font-semibold">
+                无法恢复会话
+              </strong>
+              <span className="break-words">
                 {pane.resumeReason ?? '缺少可用的会话引用（resume_unavailable）。'}
               </span>
-              <span className="runtime-resume-hint">
+              <span className="runtime-resume-hint text-ui-2xs opacity-80">
                 pane 会保留；可关闭后重新启动，或修正会话引用后重试。
               </span>
             </div>
-            <button
+            <Button
               type="button"
-              className="runtime-secondary"
+              variant="outline"
+              size="sm"
+              className="runtime-secondary h-6 shrink-0 px-2.5 text-ui-xs"
               disabled
               title={pane.resumeReason ?? 'resume_unavailable'}
             >
               恢复会话
-            </button>
+            </Button>
           </div>
         )}
 
         {!pane.resumeUnavailable && canResume && (
-          <div className="runtime-resume-available">
+          <div className="runtime-resume-available flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-2 text-ui-xs leading-5 text-foreground-subtle">
             <span>该 pane 的运行时已退出，可按 native session 引用恢复。</span>
-            <button
+            <Button
               type="button"
-              className="runtime-secondary"
+              variant="outline"
+              size="sm"
+              className="runtime-secondary h-6 shrink-0 gap-1 px-2.5 text-ui-xs"
               disabled={busy || pane.runtimeId === null}
               onClick={() => void resumePane(pane)}
             >
+              <RotateCcw className="size-3" aria-hidden="true" />
               {pane.actionBusy === 'resume' ? '恢复中…' : '恢复会话'}
-            </button>
+            </Button>
           </div>
         )}
 
-        <div className="runtime-transcript-toolbar">
-          <span className="runtime-readonly" title="输出只读，不注入 stdin">
+        <div className="runtime-transcript-toolbar flex min-w-0 flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              'runtime-readonly',
+              chipBaseClass,
+              neutralChipClass,
+            )}
+            title="输出只读，不注入 stdin"
+          >
             只读
           </span>
-          <span className="runtime-seq">seq {pane.sinceSeq}</span>
+          <span className="runtime-seq font-mono text-ui-2xs text-foreground-subtlest">
+            seq {pane.sinceSeq}
+          </span>
           {pane.outputTruncated && (
             <span
-              className="runtime-truncated"
+              className={cn(
+                'runtime-truncated',
+                chipBaseClass,
+                warningChipClass,
+              )}
               title="since_seq 已落在环形缓冲之外，旧输出已被截断"
             >
               已截断
             </span>
           )}
-          <div className="runtime-toolbar-actions">
-            <button
+          <div className="runtime-toolbar-actions ml-auto flex items-center gap-1">
+            <Button
               type="button"
-              className="runtime-toggle"
+              variant="ghost"
+              size="xs"
+              className="runtime-toggle h-6 px-1.5 text-ui-2xs text-foreground-subtle hover:bg-hover hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
               aria-label="自动滚动"
               aria-pressed={autoScroll}
               onClick={() => setAutoScroll((value) => !value)}
             >
               自动滚动：{autoScroll ? '开' : '关'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="runtime-link-button"
+              variant="ghost"
+              size="xs"
+              className="runtime-link-button h-6 gap-1 px-1.5 text-ui-2xs text-foreground-subtle hover:bg-hover hover:text-foreground"
               aria-label={`刷新 ${paneName} 输出`}
               disabled={pane.outputLoading || pane.runtimeId === null}
               onClick={() => {
@@ -762,13 +868,14 @@ export function RuntimePanel({
                 void refreshState(pane)
               }}
             >
+              <RefreshCw className="size-2.5" aria-hidden="true" />
               {pane.outputLoading ? '刷新中…' : '刷新输出'}
-            </button>
+            </Button>
           </div>
         </div>
 
         <div
-          className="runtime-transcript"
+          className="runtime-transcript min-h-24 max-h-60 overflow-auto rounded-lg border border-border bg-terminal-bg p-2 font-mono text-ui-2xs leading-5 text-terminal-fg"
           role="log"
           aria-label={`${paneName} 输出`}
           ref={(node) => {
@@ -777,59 +884,96 @@ export function RuntimePanel({
           }}
         >
           {pane.transcript.length === 0 ? (
-            <p className="runtime-transcript-empty">
+            <p className="runtime-transcript-empty m-0 text-terminal-fg/60">
               {pane.outputLoading ? '正在读取输出…' : '尚无输出。'}
             </p>
           ) : (
             pane.transcript.map((line) => (
               <div
                 key={`${line.seq}-${line.text.slice(0, 12)}`}
-                className={`runtime-line runtime-line-${line.stream}`}
+                className={cn(
+                  'runtime-line flex min-w-0 gap-2',
+                  `runtime-line-${line.stream}`,
+                )}
               >
-                <span className="runtime-line-seq" aria-hidden="true">
+                <span
+                  className="runtime-line-seq min-w-5 flex-none text-right text-foreground-subtlest select-none"
+                  aria-hidden="true"
+                >
                   {line.seq}
                 </span>
-                <span className="runtime-line-text">{line.text}</span>
+                <span
+                  className={cn(
+                    'runtime-line-text min-w-0 break-words whitespace-pre-wrap',
+                    line.stream === 'stderr'
+                      ? 'text-destructive'
+                      : line.stream === 'system'
+                        ? 'text-terminal-fg/70 italic'
+                        : 'text-terminal-fg',
+                  )}
+                >
+                  {line.text}
+                </span>
               </div>
             ))
           )}
         </div>
 
         {pane.outputError !== null && (
-          <div className="runtime-inline-error" role="alert">
+          <div
+            className={cn('runtime-inline-error', errorAlertClass)}
+            role="alert"
+          >
             <span>读取输出失败：{pane.outputError}</span>
-            <button
+            <Button
               type="button"
-              className="runtime-link-button"
+              variant="ghost"
+              size="xs"
+              className="runtime-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={() => void refreshOutput(pane)}
             >
               重试输出
-            </button>
+            </Button>
           </div>
         )}
 
         {pane.actionError !== null && (
-          <div className="runtime-inline-error" role="alert">
+          <div
+            className={cn('runtime-inline-error', errorAlertClass)}
+            role="alert"
+          >
             <span>{pane.actionError}</span>
           </div>
         )}
 
         <form
-          className="runtime-send"
+          className="runtime-send flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5"
           onSubmit={(event) => handleSend(event, pane)}
         >
-          <div className="runtime-send-head">
-            <label className="runtime-label" htmlFor={sendId}>
+          <div className="runtime-send-head flex items-center gap-1.5">
+            <label
+              className={cn('runtime-label', fieldLabelClass)}
+              htmlFor={sendId}
+            >
               发送文本
             </label>
-            <span className="runtime-approval-chip" title="任何发送都必须经宿主审批">
+            <span
+              className={cn(
+                'runtime-approval-chip',
+                chipBaseClass,
+                warningChipClass,
+              )}
+              title="任何发送都必须经宿主审批"
+            >
+              <LockKeyhole className="size-2.5" aria-hidden="true" />
               需审批
             </span>
           </div>
-          <input
+          <Input
             id={sendId}
             type="text"
-            className="runtime-input"
+            size="sm"
+            className="runtime-input text-ui-sm"
             maxLength={8192}
             value={pane.sendText}
             placeholder="输入一行要发送到外部运行时的文本…"
@@ -838,27 +982,34 @@ export function RuntimePanel({
               patchPane(pane.paneId, { sendText: event.target.value })
             }
           />
-          <div className="runtime-send-actions">
-            <span className="runtime-send-hint">
+          <div className="runtime-send-actions flex flex-wrap items-center justify-between gap-1.5">
+            <span className="runtime-send-hint text-ui-2xs leading-4 text-foreground-subtle">
               {pane.running
                 ? '单行；不会自动发送，批准后写入 stdin 并追加换行。'
                 : '运行时未运行，恢复会话后才能发送。'}
             </span>
-            <button
+            <Button
               type="submit"
-              className="runtime-primary"
+              size="sm"
+              className="runtime-primary h-6 px-2.5 text-ui-xs"
               aria-label={`发送文本到 ${paneName}`}
               disabled={!canSend}
             >
               {pane.sending ? '等待审批…' : '发送（需审批）'}
-            </button>
+            </Button>
           </div>
           {pane.sendResult !== null && (
             <div
-              className={`runtime-send-result runtime-send-${pane.sendResult.outcome}`}
+              className={cn(
+                'runtime-send-result flex flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-ui-xs leading-5 break-words',
+                `runtime-send-${pane.sendResult.outcome}`,
+                SEND_TONE[pane.sendResult.outcome],
+              )}
               role={pane.sendResult.outcome === 'error' ? 'alert' : 'status'}
             >
-              <strong>{RUNTIME_SEND_LABELS[pane.sendResult.outcome]}</strong>
+              <strong className="text-ui-xs font-medium">
+                {RUNTIME_SEND_LABELS[pane.sendResult.outcome]}
+              </strong>
               {pane.sendResult.reason !== null && (
                 <span>{pane.sendResult.reason}</span>
               )}
@@ -866,139 +1017,203 @@ export function RuntimePanel({
           )}
         </form>
 
-        <footer className="runtime-pane-actions">
-          <button
+        <footer className="runtime-pane-actions flex justify-end gap-1.5">
+          <Button
             type="button"
-            className={`runtime-icon-button ${pane.pinned ? 'runtime-icon-button-active' : ''}`}
+            variant="outline"
+            size="xs"
+            className={cn(
+              'runtime-icon-button h-6 gap-1 px-2 text-ui-2xs',
+              pane.pinned &&
+                'runtime-icon-button-active border-border-hover bg-selected text-foreground',
+            )}
             aria-label={`固定 ${paneName}`}
             aria-pressed={pane.pinned}
             disabled={pane.runtimeId === null || busy}
             onClick={() => void togglePin(pane)}
           >
+            {pane.pinned ? (
+              <PinOff className="size-3" aria-hidden="true" />
+            ) : (
+              <Pin className="size-3" aria-hidden="true" />
+            )}
             {pane.actionBusy === 'pin'
               ? '处理中…'
               : pane.pinned
                 ? '取消固定'
                 : '固定'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="runtime-icon-button runtime-danger"
+            variant="ghost"
+            size="xs"
+            className="runtime-icon-button runtime-danger h-6 gap-1 px-2 text-ui-2xs text-foreground-subtle hover:bg-destructive-surface hover:text-destructive"
             aria-label={`关闭 ${paneName}`}
             disabled={pane.runtimeId === null || busy}
             onClick={() => void closePane(pane)}
           >
+            <X className="size-3" aria-hidden="true" />
             {pane.actionBusy === 'close' ? '关闭中…' : '关闭'}
-          </button>
+          </Button>
         </footer>
       </article>
     )
   }
 
   return (
-    <div className="runtime-panel">
-      <header className="runtime-head">
-        <div className="runtime-head-text">
-          <span className="runtime-scope">外部运行时 · 只读聊天</span>
-          <span className="runtime-workspace">
+    <div className="runtime-panel flex min-w-0 flex-col gap-2.5">
+      <header className="runtime-head flex min-w-0 items-start justify-between gap-2 rounded-xl border border-border bg-card p-3">
+        <div className="runtime-head-text flex min-w-0 flex-col gap-1">
+          <span
+            className={cn(
+              'runtime-scope self-start',
+              chipBaseClass,
+              infoChipClass,
+            )}
+          >
+            <Terminal className="size-3" aria-hidden="true" />
+            外部运行时 · 只读聊天
+          </span>
+          <span className="runtime-workspace font-mono text-ui-2xs leading-4 break-all text-foreground-subtle">
             工作区：{workspace ?? '未选择（仍可启动，由宿主决定 cwd）'}
           </span>
         </div>
-        <button
+        <Button
           type="button"
-          className="runtime-link-button"
+          variant="ghost"
+          size="sm"
+          className={cn('runtime-link-button', ghostActionClass)}
           onClick={refreshAll}
         >
+          <RefreshCw className="size-3" aria-hidden="true" />
           刷新
-        </button>
+        </Button>
       </header>
 
       {launchError !== null && (
-        <div className="runtime-error" role="alert">
+        <div className={cn('runtime-error', errorAlertClass)} role="alert">
           <span>{launchError}</span>
-          <button
+          <Button
             type="button"
-            className="runtime-link-button"
+            variant="ghost"
+            size="xs"
+            className="runtime-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
             onClick={() => setLaunchError(null)}
           >
             关闭
-          </button>
+          </Button>
         </div>
       )}
       {notice !== null && (
-        <div className="runtime-notice" role="status">
+        <div className={cn('runtime-notice', noticeAlertClass)} role="status">
           <span>{notice}</span>
-          <button
+          <Button
             type="button"
-            className="runtime-link-button"
+            variant="ghost"
+            size="xs"
+            className="runtime-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
             onClick={() => setNotice(null)}
           >
             关闭
-          </button>
+          </Button>
         </div>
       )}
 
-      <section className="runtime-section" aria-label="可用运行时">
-        <div className="runtime-section-head">
-          <h3 className="runtime-section-title">
+      <section
+        className="runtime-section flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3"
+        aria-label="可用运行时"
+      >
+        <div className="runtime-section-head flex min-w-0 items-center justify-between gap-2">
+          <h3 className="runtime-section-title flex items-center gap-1.5 text-ui-base font-medium text-foreground">
+            <Cpu
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
             可用运行时 · {descriptors.length}
           </h3>
-          <button
+          <Button
             type="button"
-            className="runtime-link-button"
+            variant="ghost"
+            size="sm"
+            className={cn('runtime-link-button', ghostActionClass)}
             disabled={descriptorsLoading}
             onClick={retryDescriptors}
           >
+            <RefreshCw className="size-3" aria-hidden="true" />
             {descriptorsLoading ? '刷新中…' : '刷新列表'}
-          </button>
+          </Button>
         </div>
 
         {descriptorsError !== null && (
-          <div className="runtime-error" role="alert">
+          <div className={cn('runtime-error', errorAlertClass)} role="alert">
             <span>读取描述符失败：{descriptorsError}</span>
-            <button
+            <Button
               type="button"
-              className="runtime-link-button"
+              variant="outline"
+              size="xs"
+              className="runtime-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={retryDescriptors}
             >
               重试列表
-            </button>
+            </Button>
           </div>
         )}
 
         {descriptorsLoading && descriptors.length === 0 && (
-          <p className="runtime-loading">正在检测外部运行时…</p>
+          <p className={cn('runtime-loading', hintClass)}>
+            正在检测外部运行时…
+          </p>
         )}
 
         {!descriptorsLoading &&
           descriptorsError === null &&
           descriptors.length === 0 && (
-            <div className="runtime-empty" role="status">
-              <p className="runtime-empty-title">未找到外部运行时描述符。</p>
-              <p className="runtime-empty-hint">
+            <div
+              className="runtime-empty flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border px-4 py-6 text-center"
+              role="status"
+            >
+              <p className="runtime-empty-title m-0 text-ui-sm font-medium text-foreground">
+                未找到外部运行时描述符。
+              </p>
+              <p className="runtime-empty-hint m-0 max-w-64 text-ui-xs leading-5 text-foreground-subtle">
                 描述符由宿主或插件提供；启动外部 agent 不需要模型 provider，
                 也不需要先创建对话。
               </p>
-              <button
+              <Button
                 type="button"
-                className="runtime-secondary"
+                variant="outline"
+                size="sm"
+                className="runtime-secondary mt-1 h-6 gap-1 px-2.5 text-ui-xs"
                 onClick={retryDescriptors}
               >
+                <RefreshCw className="size-3" aria-hidden="true" />
                 重新检测
-              </button>
+              </Button>
             </div>
           )}
 
         {descriptors.length > 0 && (
-          <ul className="runtime-descriptor-list">
+          <ul className="runtime-descriptor-list flex min-w-0 flex-col gap-1.5">
             {descriptors.map((descriptor) => (
-              <li key={descriptor.id} className="runtime-descriptor">
-                <div className="runtime-descriptor-head">
-                  <span className="runtime-descriptor-name">
+              <li
+                key={descriptor.id}
+                className="runtime-descriptor flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-surface p-2.5 transition-colors hover:border-border-hover"
+              >
+                <div className="runtime-descriptor-head flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+                  <span className="runtime-descriptor-name text-ui-sm font-medium break-words text-foreground">
                     {descriptor.displayName}
                   </span>
                   <span
-                    className={`runtime-detect ${descriptor.detected ? 'runtime-detect-on' : 'runtime-detect-off'}`}
+                    className={cn(
+                      'runtime-detect',
+                      descriptor.detected
+                        ? 'runtime-detect-on'
+                        : 'runtime-detect-off',
+                      chipBaseClass,
+                      descriptor.detected
+                        ? successChipClass
+                        : neutralChipClass,
+                    )}
                     title={
                       descriptor.detectReason ??
                       (descriptor.detected ? '检测到本机进程或环境' : '未检测到本机进程')
@@ -1008,15 +1223,23 @@ export function RuntimePanel({
                   </span>
                 </div>
                 {descriptor.tags.length > 0 && (
-                  <div className="runtime-tags">
+                  <div className="runtime-tags flex flex-wrap gap-1">
                     {descriptor.tags.map((tag) => (
-                      <span key={tag} className="runtime-tag">
+                      <span
+                        key={tag}
+                        className={cn(
+                          'runtime-tag',
+                          chipBaseClass,
+                          neutralChipClass,
+                          'font-mono',
+                        )}
+                      >
                         {tag}
                       </span>
                     ))}
                   </div>
                 )}
-                <div className="runtime-descriptor-meta">
+                <div className="runtime-descriptor-meta flex flex-wrap gap-x-2.5 gap-y-0.5 font-mono text-ui-2xs leading-4 break-words text-foreground-subtle">
                   <span>
                     信号：
                     {descriptor.stateSources.length === 0
@@ -1030,21 +1253,23 @@ export function RuntimePanel({
                     <span>env: {descriptor.envHint}</span>
                   )}
                 </div>
-                <div className="runtime-descriptor-actions">
-                  <span className="runtime-caps">
+                <div className="runtime-descriptor-actions flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="runtime-caps text-ui-2xs text-foreground-subtle">
                     只读聊天
                     {descriptor.hasResume ? ' · 可恢复' : ''}
                     {descriptor.hasTranscript ? ' · transcript' : ''}
                   </span>
-                  <button
+                  <Button
                     type="button"
-                    className="runtime-primary"
+                    size="sm"
+                    className="runtime-primary h-6 gap-1 px-2.5 text-ui-xs"
                     aria-label={`启动 ${descriptor.displayName}`}
                     disabled={launchingId !== null}
                     onClick={() => void launch(descriptor)}
                   >
+                    <Play className="size-3" aria-hidden="true" />
                     {launchingId === descriptor.id ? '启动中…' : '启动'}
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -1052,40 +1277,54 @@ export function RuntimePanel({
         )}
       </section>
 
-      <section className="runtime-section" aria-label="运行中的外部运行时">
-        <div className="runtime-section-head">
-          <h3 className="runtime-section-title">
+      <section
+        className="runtime-section flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3"
+        aria-label="运行中的外部运行时"
+      >
+        <div className="runtime-section-head flex min-w-0 items-center justify-between gap-2">
+          <h3 className="runtime-section-title flex items-center gap-1.5 text-ui-base font-medium text-foreground">
+            <Square
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
             运行中的会话 · {panes.length}
           </h3>
-          <button
+          <Button
             type="button"
-            className="runtime-link-button"
+            variant="ghost"
+            size="sm"
+            className={cn('runtime-link-button', ghostActionClass)}
             disabled={sessionsLoading}
             onClick={retrySessions}
           >
+            <RefreshCw className="size-3" aria-hidden="true" />
             {sessionsLoading ? '刷新中…' : '刷新会话'}
-          </button>
+          </Button>
         </div>
 
         {sessionsError !== null && (
-          <div className="runtime-error" role="alert">
+          <div className={cn('runtime-error', errorAlertClass)} role="alert">
             <span>读取运行时会话失败：{sessionsError}</span>
-            <button
+            <Button
               type="button"
-              className="runtime-link-button"
+              variant="outline"
+              size="xs"
+              className="runtime-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={retrySessions}
             >
               重试会话
-            </button>
+            </Button>
           </div>
         )}
 
         {panes.length === 0 ? (
-          <p className="runtime-loading">
+          <p className={cn('runtime-loading', hintClass)}>
             {sessionsLoading ? '正在读取运行时会话…' : '尚未启动外部运行时。'}
           </p>
         ) : (
-          <div className="runtime-pane-list">{panes.map(renderPane)}</div>
+          <div className="runtime-pane-list flex min-w-0 flex-col gap-2.5">
+            {panes.map(renderPane)}
+          </div>
         )}
       </section>
     </div>

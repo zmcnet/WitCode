@@ -37,6 +37,33 @@ const REVEAL_MAX_DELAY_MS = 240
 /** Roughly 20–30 CJK characters / one short sentence worth of tail. */
 const REVEAL_TAIL_CHARS = 28
 
+const PARAGRAPH_CLASS =
+  'chat-prose-paragraph mb-3 whitespace-pre-wrap break-words text-ui-base leading-relaxed text-foreground last:mb-0'
+const QUOTE_CLASS =
+  'chat-prose-quote mb-3 whitespace-pre-wrap border-l-2 border-border pl-3 text-ui-base leading-relaxed text-foreground-subtle last:mb-0'
+const LIST_BASE_CLASS =
+  'chat-prose-list mb-3 pl-5 text-ui-base leading-relaxed text-foreground marker:text-foreground-subtlest [&>li+li]:mt-1 last:mb-0'
+const INLINE_CODE_CLASS =
+  'chat-inline-code rounded-sm bg-markdown-inline-code px-1 py-0.5 font-mono text-ui-sm break-words text-foreground'
+const CODE_BLOCK_CLASS =
+  'chat-code-block mb-3 overflow-hidden rounded-lg border border-border bg-card last:mb-0'
+
+const HEADING_LEVEL_CLASS: Record<number, string> = {
+  1: 'text-ui-xl font-semibold',
+  2: 'text-ui-lg font-semibold',
+  3: 'text-ui-base font-semibold',
+  4: 'text-ui-base font-semibold',
+  5: 'text-ui-base font-medium',
+  6: 'text-ui-base font-medium',
+}
+
+function headingClass(level: number): string {
+  const clamped = Math.min(6, Math.max(1, level))
+  return `chat-prose-heading mt-5 mb-2 leading-snug text-foreground first:mt-0 ${
+    HEADING_LEVEL_CLASS[clamped] ?? 'text-ui-base font-semibold'
+  }`
+}
+
 function revealStyle(clock: RevealClock): CSSProperties {
   const delay = Math.min(clock.index * REVEAL_STAGGER_MS, REVEAL_MAX_DELAY_MS)
   clock.index += 1
@@ -76,12 +103,16 @@ function renderInlineNodesPlain(nodes: InlineNode[], keyPrefix: string): ReactNo
         return node.text
       case 'code':
         return (
-          <code key={key} className="chat-inline-code">
+          <code key={key} className={INLINE_CODE_CLASS}>
             {node.text}
           </code>
         )
       case 'strong':
-        return <strong key={key}>{renderInlineNodesPlain(node.children, key)}</strong>
+        return (
+          <strong key={key} className="font-semibold text-foreground">
+            {renderInlineNodesPlain(node.children, key)}
+          </strong>
+        )
       case 'em':
         return <em key={key}>{renderInlineNodesPlain(node.children, key)}</em>
     }
@@ -130,7 +161,7 @@ function renderInlineNodes(
         return (
           <code
             key={key}
-            className="chat-inline-code chat-reveal-unit"
+            className={`${INLINE_CODE_CLASS} chat-reveal-unit`}
             data-chat-reveal={fresh ? 'new' : 'settled'}
             style={fresh ? revealStyle(reveal.clock) : undefined}
           >
@@ -147,7 +178,11 @@ function renderInlineNodes(
         return (
           <Tag
             key={key}
-            className="chat-reveal-unit"
+            className={
+              node.type === 'strong'
+                ? 'chat-reveal-unit font-semibold text-foreground'
+                : 'chat-reveal-unit'
+            }
             data-chat-reveal={fresh ? 'new' : 'settled'}
             style={fresh ? revealStyle(reveal.clock) : undefined}
           >
@@ -171,7 +206,7 @@ function Heading({
   // Keep model headings below the application's h1/h2 hierarchy.
   const Tag = level <= 2 ? 'h3' : level === 3 ? 'h4' : 'h5'
   return (
-    <Tag className="chat-prose-heading">
+    <Tag className={headingClass(level)}>
       {renderInlineNodes(parseInline(text), 'heading', reveal)}
     </Tag>
   )
@@ -185,7 +220,7 @@ function renderBlock(
   switch (block.type) {
     case 'paragraph':
       return (
-        <p key={key} className="chat-prose-paragraph">
+        <p key={key} className={PARAGRAPH_CLASS}>
           {renderInlineNodes(parseInline(block.text), key, reveal)}
         </p>
       )
@@ -193,14 +228,15 @@ function renderBlock(
       return <Heading key={key} level={block.level} text={block.text} reveal={reveal} />
     case 'blockquote':
       return (
-        <blockquote key={key} className="chat-prose-quote">
+        <blockquote key={key} className={QUOTE_CLASS}>
           {renderInlineNodes(parseInline(block.text), key, reveal)}
         </blockquote>
       )
     case 'list': {
       const ListTag = block.ordered ? 'ol' : 'ul'
+      const listClass = `${LIST_BASE_CLASS} ${block.ordered ? 'list-decimal' : 'list-disc'}`
       return (
-        <ListTag key={key} className="chat-prose-list">
+        <ListTag key={key} className={listClass}>
           {block.items.map((item, itemIndex) => (
             <li key={`${key}:${itemIndex}`}>
               {renderInlineNodes(parseInline(item), `${key}:${itemIndex}`, reveal)}
@@ -215,7 +251,7 @@ function renderBlock(
       return (
         <div
           key={key}
-          className="chat-code-block"
+          className={CODE_BLOCK_CLASS}
           {...(reveal === undefined
             ? {}
             : {
@@ -224,9 +260,15 @@ function renderBlock(
               })}
         >
           {block.language.length > 0 && (
-            <span className="chat-code-lang">{block.language}</span>
+            <span className="chat-code-lang flex items-center border-b border-border bg-surface px-3 py-1.5 font-mono text-ui-xs tracking-wide text-foreground-subtle">
+              {block.language}
+            </span>
           )}
-          <pre tabIndex={0} aria-label={block.language ? `${block.language} 代码块` : '代码块'}>
+          <pre
+            className="m-0 overflow-auto bg-card p-3 font-mono text-ui-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-input-border-focused"
+            tabIndex={0}
+            aria-label={block.language ? `${block.language} 代码块` : '代码块'}
+          >
             <code>{block.text}</code>
           </pre>
         </div>
@@ -250,7 +292,7 @@ export function MarkdownText({ text, reveal = false }: MarkdownTextProps) {
   const clock: RevealClock = { index: 0 }
 
   return (
-    <div className="chat-prose">
+    <div className="chat-prose max-w-full text-ui-base leading-relaxed text-foreground">
       {blocks.map((block, index) => {
         const key = `block:${index}`
         const state: RevealState | undefined = reveal

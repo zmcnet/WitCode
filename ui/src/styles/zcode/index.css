@@ -1,0 +1,16 @@
+/*
+ * ZCode 设计基础层入口。
+ * 由 ui/src/main.tsx 在旧 ./styles.css 之后加载；旧样式表保留，后续页面重写时逐步移除。
+ * 来源：ZCode v4.0.0（Apache-2.0），详见同目录 README.md。
+ */
+@import "tailwindcss" source("../../");
+@import "tw-animate-css";
+@import "tailwind-scrollbar-hide/v4";
+@import "./tokens.css";
+@import "./theme.css";
+@import "./base.css";
+
+@plugin "@tailwindcss/typography";
+
+/* 扫描 UI 全部 TS/TSX 源码（相对本文件：ui/src）。 */
+@source "../../**/*.{ts,tsx}";

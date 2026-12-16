@@ -1,3 +1,9 @@
+import { cn } from '../components/lib/utils'
+import {
+  hintClass,
+  neutralChipClass,
+  successChipClass,
+} from '../panels/fieldStyles'
 import {
   CONSULT_STATUS_LABELS,
   PARTNER_VERDICT_LABELS,
@@ -7,6 +13,13 @@ import {
   type ConsultPanelView,
   type PartnerRiskView,
 } from './types'
+import {
+  badgeClass,
+  riskBorderClass,
+  severityChipClass,
+  statusChipClass,
+  verdictChipClass,
+} from './visuals'
 
 export interface ConsultResultCardProps {
   panel: ConsultPanelView
@@ -48,6 +61,9 @@ function evidenceLocation(
   return `${evidence.path}:${evidence.startLine}-${evidence.endLine}`
 }
 
+const SUBTITLE_CLASS =
+  'm-0 text-ui-xs font-medium tracking-wide text-foreground-subtle'
+
 /**
  * Read-only rendering of one consult panel: verdict/quorum header, risks with
  * snapshot-anchored evidence, assumptions, requested info, dissent and the
@@ -80,73 +96,111 @@ export function ConsultResultCard({
 
   return (
     <article
-      className={`partner-result ${className ?? ''}`.trim()}
+      className={cn(
+        'partner-result flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface p-2.5',
+        className,
+      )}
       aria-label="伙伴咨询结果"
     >
-      <header className="partner-result-head">
+      <header className="partner-result-head flex flex-wrap items-center gap-1.5">
         {verdict === null ? (
-          <span className="partner-verdict partner-verdict-unknown">无结论</span>
+          <span
+            className={cn(
+              'partner-verdict partner-verdict-unknown',
+              badgeClass,
+              verdictChipClass(null),
+            )}
+          >
+            无结论
+          </span>
         ) : (
-          <span className={`partner-verdict partner-verdict-${verdict}`}>
+          <span
+            className={cn(
+              'partner-verdict',
+              `partner-verdict-${verdict}`,
+              badgeClass,
+              verdictChipClass(verdict),
+            )}
+          >
             {PARTNER_VERDICT_LABELS[verdict]}
           </span>
         )}
         <span
-          className={`partner-quorum-chip ${
-            panel.quorumMet ? 'partner-quorum-met' : 'partner-quorum-missed'
-          }`}
+          className={cn(
+            'partner-quorum-chip',
+            badgeClass,
+            panel.quorumMet ? successChipClass : neutralChipClass,
+          )}
         >
           {panel.quorumMet ? '达到门槛' : '未达门槛'}
         </span>
-        <span className="partner-quorum-hint">
+        <span className="partner-quorum-hint text-ui-2xs text-foreground-subtle">
           {QUORUM_LABELS[panel.quorum.kind]} · 最少 {panel.quorum.min} 个伙伴
         </span>
         {confidence !== null && (
-          <span className="partner-confidence">
+          <span className="partner-confidence ml-auto text-ui-2xs text-foreground-subtle">
             置信度 {(confidence * 100).toFixed(0)}%
           </span>
         )}
       </header>
 
       {panel.synthesis === null && (
-        <p className="partner-hint">
+        <p className={cn('partner-hint', hintClass)}>
           宿主未返回汇总结果；以下按首个有效伙伴结果展示。
         </p>
       )}
 
-      {guidance.length > 0 && <p className="partner-guidance">{guidance}</p>}
+      {guidance.length > 0 && (
+        <p className="partner-guidance m-0 text-ui-sm leading-6 break-words whitespace-pre-wrap text-foreground">
+          {guidance}
+        </p>
+      )}
 
       {risks.length > 0 && (
-        <section className="partner-result-section" aria-label="风险">
-          <h4 className="partner-subtitle">风险</h4>
-          <ul className="partner-risk-list">
+        <section
+          className="partner-result-section flex min-w-0 flex-col gap-1.5"
+          aria-label="风险"
+        >
+          <h4 className={cn('partner-subtitle', SUBTITLE_CLASS)}>风险</h4>
+          <ul className="partner-risk-list flex min-w-0 flex-col gap-1.5">
             {risks.map((risk, index) => (
               <li
                 key={`${risk.severity}-${risk.description}-${index}`}
-                className={`partner-risk partner-risk-${risk.severity}`}
+                className={cn(
+                  'partner-risk flex min-w-0 flex-col gap-1 rounded-md border border-l-2 border-border bg-card p-2',
+                  `partner-risk-${risk.severity}`,
+                  riskBorderClass(risk.severity),
+                )}
               >
-                <div className="partner-risk-head">
+                <div className="partner-risk-head flex min-w-0 items-start gap-1.5">
                   <span
-                    className={`partner-severity partner-severity-${risk.severity}`}
+                    className={cn(
+                      'partner-severity',
+                      `partner-severity-${risk.severity}`,
+                      badgeClass,
+                      severityChipClass(risk.severity),
+                    )}
                   >
                     {RISK_SEVERITY_LABELS[risk.severity]}
                   </span>
-                  <span className="partner-risk-description">
+                  <span className="partner-risk-description min-w-0 text-ui-xs leading-5 break-words text-foreground-subtle">
                     {risk.description}
                   </span>
                 </div>
                 {risk.evidence.length > 0 && (
-                  <ul className="partner-evidence-list">
+                  <ul className="partner-evidence-list flex min-w-0 flex-col gap-1">
                     {risk.evidence.map((evidence, evidenceIndex) => (
                       <li
                         key={`${evidence.path}-${evidenceIndex}`}
-                        className="partner-evidence"
+                        className="partner-evidence flex min-w-0 flex-col gap-0.5"
                         title={evidence.excerpt ?? undefined}
                       >
-                        <code>{evidenceLocation(evidence)}</code>
+                        <code className="font-mono text-ui-2xs break-all text-foreground-subtle">
+                          {evidenceLocation(evidence)}
+                        </code>
                         {evidence.excerpt !== null &&
                           evidence.excerpt.trim().length > 0 && (
-                            <span className="partner-evidence-excerpt">
+                            <span className="partner-evidence-excerpt text-ui-2xs leading-4 break-words text-foreground-subtle italic">
                               {evidence.excerpt}
                             </span>
                           )}
@@ -161,64 +215,108 @@ export function ConsultResultCard({
       )}
 
       {assumptions.length > 0 && (
-        <section className="partner-result-section" aria-label="假设">
-          <h4 className="partner-subtitle">假设</h4>
-          <ul className="partner-bullet-list">
+        <section
+          className="partner-result-section flex min-w-0 flex-col gap-1.5"
+          aria-label="假设"
+        >
+          <h4 className={cn('partner-subtitle', SUBTITLE_CLASS)}>假设</h4>
+          <ul className="partner-bullet-list flex min-w-0 flex-col gap-1">
             {assumptions.map((item) => (
-              <li key={item}>{item}</li>
+              <li
+                key={item}
+                className="flex min-w-0 gap-1.5 text-ui-xs leading-5 text-foreground-subtle"
+              >
+                <span
+                  className="mt-2 size-1 shrink-0 rounded-full bg-foreground-subtlest"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 break-words">{item}</span>
+              </li>
             ))}
           </ul>
         </section>
       )}
 
       {requestedInfo.length > 0 && (
-        <section className="partner-result-section" aria-label="需要补充的信息">
-          <h4 className="partner-subtitle">需要补充的信息</h4>
-          <ul className="partner-bullet-list">
+        <section
+          className="partner-result-section flex min-w-0 flex-col gap-1.5"
+          aria-label="需要补充的信息"
+        >
+          <h4 className={cn('partner-subtitle', SUBTITLE_CLASS)}>
+            需要补充的信息
+          </h4>
+          <ul className="partner-bullet-list flex min-w-0 flex-col gap-1">
             {requestedInfo.map((item) => (
-              <li key={item}>{item}</li>
+              <li
+                key={item}
+                className="flex min-w-0 gap-1.5 text-ui-xs leading-5 text-foreground-subtle"
+              >
+                <span
+                  className="mt-2 size-1 shrink-0 rounded-full bg-foreground-subtlest"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 break-words">{item}</span>
+              </li>
             ))}
           </ul>
         </section>
       )}
 
       {dissent.length > 0 && (
-        <section className="partner-result-section" aria-label="少数派意见">
-          <h4 className="partner-subtitle">少数派意见</h4>
-          <ul className="partner-dissent-list">
+        <section
+          className="partner-result-section flex min-w-0 flex-col gap-1.5"
+          aria-label="少数派意见"
+        >
+          <h4 className={cn('partner-subtitle', SUBTITLE_CLASS)}>
+            少数派意见
+          </h4>
+          <ul className="partner-dissent-list flex min-w-0 flex-col gap-1">
             {dissent.map((item) => (
-              <li key={item}>{item}</li>
+              <li
+                key={item}
+                className="border-l-2 border-warning pl-2 text-ui-xs leading-5 break-words text-foreground-subtle"
+              >
+                {item}
+              </li>
             ))}
           </ul>
         </section>
       )}
 
-      <section className="partner-result-section" aria-label="伙伴调用">
-        <h4 className="partner-subtitle">伙伴调用</h4>
-        <ul className="partner-envelope-list">
+      <section
+        className="partner-result-section flex min-w-0 flex-col gap-1.5"
+        aria-label="伙伴调用"
+      >
+        <h4 className={cn('partner-subtitle', SUBTITLE_CLASS)}>伙伴调用</h4>
+        <ul className="partner-envelope-list flex min-w-0 flex-col gap-1.5">
           {panel.envelopes.map((envelope, index) => (
             <li
               key={`${envelope.partnerId}-${index}`}
-              className="partner-envelope"
+              className="partner-envelope flex min-w-0 flex-col gap-1 rounded-md border border-border bg-card px-2 py-1.5"
             >
-              <div className="partner-envelope-head">
-                <span className="partner-envelope-partner">
+              <div className="partner-envelope-head flex flex-wrap items-center gap-1.5">
+                <span className="partner-envelope-partner font-mono text-ui-xs font-medium text-foreground">
                   {envelope.partnerId.length > 0
                     ? envelope.partnerId
                     : '未知伙伴'}
                 </span>
                 <span
-                  className={`partner-status partner-status-${envelope.status}`}
+                  className={cn(
+                    'partner-status',
+                    `partner-status-${envelope.status}`,
+                    badgeClass,
+                    statusChipClass(envelope.status),
+                  )}
                 >
                   {CONSULT_STATUS_LABELS[envelope.status]}
                 </span>
-                <span className="partner-envelope-meta">
+                <span className="partner-envelope-meta text-ui-2xs text-foreground-subtle">
                   {TRANSPORT_LABELS[envelope.transport]} · 第{' '}
                   {envelope.attempt} 次
                 </span>
               </div>
               {envelope.validationErrors.length > 0 && (
-                <p className="partner-envelope-errors">
+                <p className="partner-envelope-errors m-0 text-ui-2xs leading-4 break-words text-destructive">
                   校验未通过：{envelope.validationErrors.join('；')}
                 </p>
               )}

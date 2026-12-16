@@ -119,7 +119,14 @@
     - 取消即时响应：阻塞迭代器交给 pump 线程经 `mpsc` 转发，turn 线程 `recv_timeout(25ms)` 轮询取消标志，取消后立即返回 `turn/aborted{reason:"user"}` 且不 join worker
     - 宿主：`StreamBridge`/`HostStreamSink` 通过 `emit` 发 `witcode://stream-delta`、`witcode://stream-end`（不新增 Tauri 命令、ACL 不变）；`settings.streaming_enabled`（默认 true）决定是否挂 sink
     - UI：`ui/src/lib/stream.ts` 严格 normalize + 尾巴累积；`sessionManager.streaming` 仅内存态，匹配的 `stream-end` 中 `cancelled`/`error`/未知 reason 立即清空，`completed` 保留尾巴直到投影 `message/assistant` 落地、状态离开 running、切换/新建会话或 resync（避免投影消息到达前闪空）；`ChatView` 在 turns 后渲染 `.chat-message-streaming` 尾巴与 `.chat-stream-tool` 参数提示（reduced-motion 关闭光标动画），有流式文本或最后一条可见消息为无 `tool_calls` 的 assistant 时隐藏 working 指示器；设置「常规」页新增「流式输出」开关；`vite dev` mock 分块发 delta 且支持取消
-    - 测试：`crates/engine/tests/p20_stream.rs` 11 用例（顺序拼接、工具分片重组与审批、阻塞取消 <2s 返回、流内/握手错误脱敏、非流式/无 sink 回退、每 step 恰一次 end）；`p20_stream_adapter.rs` 2 用例（真实 `OpenAiCompatibleAdapter` + 本地 std TCP SSE mock：校验 `"stream": true`、delta 拼接、工具分片、provider usage、单条 assistant）；UI `stream.test.ts` + sessionManager/ChatView/settings/mock 扩展（37 文件 368 用例）
+    - 测试：`crates/engine/tests/p20_stream.rs` 11 用例（顺序拼接、工具分片重组与审批、阻塞取消 <2s 返回、流内/握手错误脱敏、非流式/无 sink 回退、每 step 恰一次 end）；`p20_stream_adapter.rs` 2 用例（真实 `OpenAiCompatibleAdapter` + 本地 std TCP SSE mock：校验 `"stream": true`、delta 拼接、工具分片、provider usage、单条 assistant）；UI `stream.test.ts` + sessionManager/ChatView/settings/mock 扩展（本次 UI 移植后共 38 文件 371 用例）
+  - ZCode UI 移植（decision 0023，整套视觉 + 核心页面，仅界面层）：
+    - 基础：Tailwind v4 + ZCode Zai Light/Dark 主题 tokens 与 `text-ui-*` 字体阶层（`ui/src/styles/zcode/`）；精简复制 32 个 shadcn/Radix 基础组件到 `ui/src/components/ui/`（button/input/textarea/dialog/alert-dialog/dropdown-menu/select/popover/tooltip/scroll-area/separator/tabs/switch/checkbox/badge/card/kbd/progress/radio-group/collapsible/accordion/resizable/context-menu/hover-card/label/alert/avatar/input-group/button-group/command/spinner/toast）；`theme.ts` 同步切换 `dark` + `theme-zai-light|dark` 类并保留 `data-theme` 兼容；新增依赖 tailwindcss、@tailwindcss/vite、@tailwindcss/typography、tw-animate-css、tailwind-scrollbar-hide、radix-ui、@radix-ui/react-radio-group、lucide-react、class-variance-authority、clsx、tailwind-merge、cmdk、react-resizable-panels
+    - 外壳：AppShell/Sidebar/TopBar/StatusBar 按 ZCode 桌面窗口风格重做（`bg-background-win-alt` 根、264px 侧栏与分组会话行/底部 provider+主题+设置 footer、48px Workspace Header 面包屑+运行态胶囊+窗口按钮组、26px 状态栏、ZCode 风格错误横幅与欢迎空态）；保留折叠/窄屏 overlay/拖拽与双击最大化、P19 合同锚点
+    - 对话：max-w-4xl 居中阅读列；user 右对齐 surface 气泡 / assistant 无气泡 Markdown tokens；工具卡与工具组、TurnNavigator 竖条；流式尾巴 + 光标 + `.chat-stream-tool` + `.chat-working` 条件不变；ZCode 圆角 Composer（模型/审批 chip、圆形发送/红色取消、字符计数）；审批组件（ApprovalCard/ApprovalInbox/DiffView/RejectionInput/ScopeConfirm）改 shadcn + tokens；行为、fail-closed、流式与 P20 钩子保持不变
+    - 设置：ZCode SettingsPage 风格 68/268px 侧栏网格 + 面包屑头部 + 卡片化内容；全部章节（常规/外观/模型设置/密钥库/行为/记忆/插件/MCP/统计/项目/分享/快捷键/占位）改用 ZCode 控件与 tokens，字段/ID（含 `#settings-streaming`）/保存流程不变
+    - 右侧面板：7 个等宽纵向「图标+文字」tab（360px 下不截断）+ 审批数 badge；审批/活动/伙伴/记忆/会话/插件/运行时/恢复模块卡片化 tokens 化
+    - 验证：UI 38 文件 371 tests + typecheck + lint + build + P19 守卫；Tauri dev + CDP 真机自检明暗主题、设置页、右侧 7 tab、流式逐词（光标/运行态/取消）；本地 mock 的 stream/cancel/tool/off 4 场景全部 PASS；完整 `P20 ACCEPTANCE PASSED`
 - 验收结果（主代理独立执行）：
   - P1：`just check`、`just accept`、`just dev` 全绿
   - P2：`bash data/acceptance/P2/accept.sh` → `P2 ACCEPTANCE PASSED`（含修复后 126 lib + 6 crash + 7 replay + 2 store replay）
@@ -166,6 +173,9 @@
   - P20：`MSYS_NO_PATHCONV=1 bash data/acceptance/P20/accept.sh` → **`P20 ACCEPTANCE PASSED`**（UI 闪烁修复后在最终构建上复跑通过）
     - fmt/clippy/workspace 全绿；p20_stream 11 passed、p20_stream_adapter 2 passed；P19 core/web 回归 17 passed/1 ignored 与 UI 合同守卫通过；UI 37 文件 368 tests + typecheck/build/lint；src-tauri 97（serial）；p4_acl 3
     - NSIS 打包与桌面端到端：见文末「P20 打包验证与桌面端到端自测」
+  - ZCode UI 移植后复验：`MSYS_NO_PATHCONV=1 bash data/acceptance/P20/accept.sh` → **`P20 ACCEPTANCE PASSED`**（最终代码，`tmp/zcode-ui/p20-accept-final.out`）
+    - fmt/clippy/workspace 全绿；p20_stream 11、p20_stream_adapter 2；P19 core/web 回归 17 passed/1 ignored、UI 合同守卫通过；UI 38 文件 371 tests + typecheck/build/lint；src-tauri 97（serial）；p4_acl 3
+    - 真机自检：Tauri dev + CDP（`tmp/s1/manual/e2e-data` + 本地 mock）截图检查明/暗主题外壳/侧栏、对话/工具卡、设置页（常规/模型设置/密钥库）、右侧 7 tab、流式逐词（caret + 运行态 + 红色取消按钮）；`tmp/s1/manual/e2e-stream-test.mjs` 的 stream/cancel/tool/off 4 场景全部 PASS；截图在 `tmp/zcode-ui/shots/`
   - H1 手工端到端（`just dev` + 本地 mock OpenAI provider，数据目录 `tmp/h1/manual/data`）：
     - 设置面板新增 provider（OpenAI 兼容、base_url 127.0.0.1:18080、mock-model、单价 input 1/output 2 USD/Mtok）→ 保存成功
     - 初始化主密码并解锁密钥库 → 写入 API key 显示“已配置（不回显）”；`secrets.enc.json` 中无明文 key
@@ -231,6 +241,11 @@
     - 同一会话内 provider 若重复返回相同 assistant `tool_call` id，`derive_messages` 既有 fail-safe 会忽略重复调用配对，模型可能反复调用工具直到步数上限（e2e 中 mock 固定 call id 触发并验证了该规则；真实 provider 每次分配唯一 id，mock 已改为每次请求唯一）
     - `vite dev` mock 的流式为演示模拟；产品验收以 Tauri 为准
     - 本 worktree 通过目录联接复用主仓库 `ui/node_modules`（未入库）；干净环境需先 `npm --prefix ui install`
+  - ZCode UI 移植（decision 0023）残余：
+    - 仅移植视觉/布局/核心页面交互，未引入 ZCode 的 `@zcode/{ui,shared,services,rpc}` 与 Electron 业务层；ZCode 特有页面/能力（浏览器、PDF/Office 预览、终端、Git 面板、工作流、云登录、Coding Plan、远程设备、语音等）未搬，WitCode 无后端能力的设置项仍为「尚未实现」占位
+    - 新增前端依赖（Tailwind v4、Radix、lucide-react 等）由 `ui/package-lock.json` 锁定，干净环境需 `npm --prefix ui install`；旧 `ui/src/design/*` primitives 与旧样式兼容别名保留，可后续清理
+    - P19 合同守卫锚点以 legacy class/数据属性共存方式保留；后续若重命名需同步更新 `data/acceptance/P19/check-ui-contracts.mjs` 与 E2E 脚本
+    - 目前仅用本地 mock + CDP 完成视觉/交互自检，真实外部 provider 与安装包内 UI 仍待人工体验微调
 - 修复执行（2026-12-12，基于 `data/TECH-DEBT-REGISTER.md`）：
   - 静态修复已完成：`ui/src/settings/settings.css` 补 760px 断点；`AGENTS.md`/`README.md`/`ui/README.md` 文档漂移清理；`justfile` 的 `accept` 指向 P19；`src-tauri/tauri.conf.json` 配置 Web dist resources；GitHub/Gitea CI 增加 build job 与 artifacts；根/UI package 元数据增加 Node engines；`crates/core` 清理 P1 placeholder 过期注释。
   - 前端验证已实测通过（经 Node/preview 启动器绕开主会话 shell/hook 故障）：P19 contract `EXIT=0`；Vitest 35 文件/327 测试通过；typecheck、lint、build 均 `EXIT=0`。本机为 pwsh7，故障点是执行工具/hook 解析不到 `pwsh.exe`，不是 PowerShell 5.1 脚本语法问题。
@@ -257,8 +272,12 @@
     - `off`：设置→常规关闭「流式输出」保存成功，发送后无流式尾巴（`everSawTail=false`），整段回复一次落地，随后开关恢复为 true。
   - 数据核对：新会话 `events.jsonl` 共 23 条——`session/created` 1、`message/user` 4、`turn/started` 4、`message/assistant` 4（工具 turn 两条、被取消 turn 无）、`tool/call` 1（`read_file`）、`message/tool` 1（`status=ok`）、`usage/recorded` 4、`turn/completed` 3、`turn/aborted` 1（`reason=user`）；无任何 stream/delta/chunk 类 kind。`mock-requests.jsonl` 记录流式请求均带 `"stream": true` + `stream_options.include_usage: true`（工具 turn 第二条 `lastRole: "tool"`），取消场景服务端 `closedEarly` 仅发出 4/62 帧，关闭开关后请求为 `"stream": false`。
   - 仍待用真实外部 provider 在安装包/Tauri 窗口人工复验一次逐词显示与取消（代理内没有可用真实 provider 密钥库主密码；真实适配器流式路径已由本地 SSE mock 集成测试 + release 端到端覆盖）。
+- ZCode UI 移植打包验证（2026-12-16，worktree 实测）：
+  - `npm run tauri build -- --bundles nsis` 退出码 0（本机缓存命中，未设代理）；产物：`src-tauri/target/release/bundle/nsis/WitCode_0.1.0_x64-setup.exe`，6,181,751 字节（5.90 MiB），SHA-256 `364cd244a869b0e70b28cabf6dfbbb70eb7b302b7561e5de1478ce36857057f3`。
+  - 视觉自检截图保存在 `tmp/zcode-ui/shots/`（明/暗外壳、设置常规/模型设置、右侧面板、流式态等）；安装包内界面未单独点击复验（与 release/dev 同一构建产物，dev 窗口已自检）。
 - 下一步：
-  1. 用真实外部 provider 在安装包/Tauri 窗口抽查 S1（逐词显示与取消；流式工具参数与关闭开关回退整段回复已由本地 mock 的 release 端到端 4 场景通过）。
-  2. 在安装包内实测 Web 分享页是否加载真实 `web.html`（TD-DELIVERY-004 打包态仍待验证）。
-  3. 在有 runner 的 CI 上实跑 `--bundles nsis,msi` 与 artifact 上传。
-- 最后更新：2026-12-15（P20/S1 流式输出完成：最终构建上 P20 验收通过、release 4 场景桌面端到端全过、NSIS 重建；真实外部 provider 抽查待做）
+  1. 在运行中的新版 Tauri 窗口体验 ZCode 风格界面并给出微调意见（外壳/侧栏/对话/Composer/设置/右侧面板）。
+  2. 用真实外部 provider 在安装包/Tauri 窗口抽查 S1（逐词显示与取消；流式工具参数与关闭开关回退整段回复已由本地 mock 端到端 4 场景通过）。
+  3. 在安装包内实测 Web 分享页是否加载真实 `web.html`（TD-DELIVERY-004 打包态仍待验证）。
+  4. 在有 runner 的 CI 上实跑 `--bundles nsis,msi` 与 artifact 上传。
+- 最后更新：2026-12-16（ZCode UI 整套视觉+核心页面移植完成：P20 验收通过、明暗主题与 4 场景端到端自检通过、NSIS 重建；待用户体验微调）

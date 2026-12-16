@@ -78,6 +78,8 @@ export interface TopBarProps {
   onToggleSidebar: () => void
   /** Optional so tests/embedders can omit the rail state; drives aria-pressed. */
   sidebarCollapsed?: boolean
+  /** Active session workspace shown as a breadcrumb before the title. */
+  workspace?: string | null
   /** History navigation is disabled until the shell owns a conversation stack. */
   canGoBack?: boolean
   canGoForward?: boolean

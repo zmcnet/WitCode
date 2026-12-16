@@ -1,3 +1,10 @@
+import { Kbd } from '@/components/ui/kbd'
+import {
+  SettingsGroupCard,
+  SettingsGroupHeading,
+  SettingsPage,
+} from './SettingsUi'
+
 const SHORTCUTS: ReadonlyArray<{
   keys: readonly string[]
   label: string
@@ -53,33 +60,44 @@ const SHORTCUTS: ReadonlyArray<{
 /** Real, currently wired shortcuts only; no speculative bindings. */
 export function ShortcutsSection() {
   return (
-    <section className="settings-page" aria-label="键盘快捷键">
-      <div className="settings-card">
-        <h2 className="settings-card-title">当前已实现的快捷键</h2>
-        <ul className="settings-shortcut-list">
-          {SHORTCUTS.map((shortcut) => (
-            <li
-              key={`${shortcut.keys.join('+')}:${shortcut.label}`}
-              className="settings-shortcut-row"
-            >
-              <span className="settings-shortcut-keys">
-                {shortcut.keys.map((key, index) => (
-                  <span key={`${key}:${index}`} className="settings-shortcut-key">
-                    {index > 0 && <span className="settings-shortcut-plus">+</span>}
-                    <kbd>{key}</kbd>
-                  </span>
-                ))}
-              </span>
-              <span className="settings-shortcut-text">
-                <span className="settings-shortcut-label">{shortcut.label}</span>
-                <span className="settings-shortcut-detail">
-                  {shortcut.detail}
+    <SettingsPage label="键盘快捷键">
+      <div className="flex min-w-0 flex-col gap-3">
+        <SettingsGroupHeading title="当前已实现的快捷键" />
+        <SettingsGroupCard>
+          <ul className="settings-shortcut-list">
+            {SHORTCUTS.map((shortcut) => (
+              <li
+                key={`${shortcut.keys.join('+')}:${shortcut.label}`}
+                className="settings-shortcut-row grid grid-cols-1 items-center gap-2 border-t border-border px-4 py-3 first:border-t-0 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4"
+              >
+                <span className="settings-shortcut-keys flex flex-wrap items-center gap-1">
+                  {shortcut.keys.map((key, index) => (
+                    <span
+                      key={`${key}:${index}`}
+                      className="settings-shortcut-key inline-flex items-center gap-1"
+                    >
+                      {index > 0 && (
+                        <span className="settings-shortcut-plus text-ui-xs text-foreground-subtlest">
+                          +
+                        </span>
+                      )}
+                      <Kbd>{key}</Kbd>
+                    </span>
+                  ))}
                 </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+                <span className="settings-shortcut-text flex min-w-0 flex-col gap-0.5">
+                  <span className="settings-shortcut-label text-ui-base font-medium text-foreground">
+                    {shortcut.label}
+                  </span>
+                  <span className="settings-shortcut-detail text-ui-sm leading-5 text-foreground-subtle">
+                    {shortcut.detail}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SettingsGroupCard>
       </div>
-    </section>
+    </SettingsPage>
   )
 }

@@ -1,5 +1,21 @@
 import { useId, useState } from 'react'
+import { Play, RefreshCw, RotateCcw, Square, Terminal } from 'lucide-react'
+import { cn } from '../components/lib/utils'
+import { Button } from '../components/ui/button'
+import { Textarea } from '../components/ui/textarea'
 import { formatTimestamp } from '../panels/panelUtils'
+import {
+  chipBaseClass,
+  codeClass,
+  dangerChipClass,
+  errorAlertClass,
+  fieldLabelClass,
+  hintClass,
+  nativeSelectClass,
+  neutralChipClass,
+  successChipClass,
+  warningChipClass,
+} from '../panels/fieldStyles'
 import { pluginErrorMessage, type PluginHostApi } from './api'
 import {
   PLUGIN_HOST_STATE_LABELS,
@@ -39,6 +55,12 @@ const TIER_BADGE_CLASS: Record<PluginIsolationTier, string> = {
   DeclarativeInProcess: 'plugin-badge-muted',
   ExecutableSandboxed: 'plugin-badge-ok',
   Unavailable: 'plugin-badge-danger',
+}
+
+const TIER_TONE: Record<PluginIsolationTier, string> = {
+  DeclarativeInProcess: neutralChipClass,
+  ExecutableSandboxed: successChipClass,
+  Unavailable: dangerChipClass,
 }
 
 interface EffectiveIsolation {
@@ -88,6 +110,20 @@ function formatJsonValue(value: unknown): string {
 /** HostState chip shown for executable plugins. */
 function hostStateLabel(state: PluginHostState): string {
   return PLUGIN_HOST_STATE_LABELS[state]
+}
+
+function hostStateTone(state: PluginHostState): string {
+  switch (state) {
+    case 'ready':
+      return successChipClass
+    case 'stopped':
+    case 'starting':
+      return neutralChipClass
+    case 'crashed':
+      return dangerChipClass
+    case 'unavailable':
+      return warningChipClass
+  }
 }
 
 /**
@@ -211,63 +247,97 @@ export function IsolationPanel({
 
   return (
     <section
-      className="plugin-isolation"
+      className="plugin-isolation flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-2.5"
       aria-label={`插件隔离 ${plugin.id}`}
       data-plugin-isolation={plugin.id}
     >
-      <div className="plugin-isolation-head">
-        <span className="plugin-section-title">隔离</span>
+      <div className="plugin-isolation-head flex min-w-0 items-center gap-1.5">
+        <span className="plugin-section-title flex items-center gap-1 text-ui-xs font-semibold tracking-wide text-foreground-subtle">
+          <Terminal
+            className="size-3.5 text-foreground-subtle"
+            aria-hidden="true"
+          />
+          隔离
+        </span>
         {badgeTier === null ? (
-          <span className="plugin-badge plugin-badge-muted">读取中…</span>
+          <span
+            className={cn(
+              'plugin-badge plugin-badge-muted',
+              chipBaseClass,
+              neutralChipClass,
+            )}
+          >
+            读取中…
+          </span>
         ) : (
           <span
-            className={`plugin-badge plugin-isolation-badge ${TIER_BADGE_CLASS[badgeTier]}`}
+            className={cn(
+              'plugin-badge plugin-isolation-badge',
+              `plugin-badge-${badgeTier === 'Unavailable' ? 'danger' : badgeTier === 'ExecutableSandboxed' ? 'ok' : 'muted'}`,
+              TIER_BADGE_CLASS[badgeTier],
+              chipBaseClass,
+              TIER_TONE[badgeTier],
+              'font-mono',
+            )}
           >
             {badgeTier}
           </span>
         )}
-        <button
+        <Button
           type="button"
-          className="plugin-link-button"
+          variant="ghost"
+          size="xs"
+          className="plugin-link-button ml-auto h-5 shrink-0 gap-1 px-1.5 text-ui-2xs text-foreground-subtle hover:bg-hover hover:text-foreground"
           aria-label={`刷新隔离状态 ${plugin.id}`}
           disabled={entry.status === 'loading'}
           onClick={onRetryStatus}
         >
+          <RefreshCw className="size-2.5" aria-hidden="true" />
           {entry.status === 'loading' ? '刷新中…' : '刷新状态'}
-        </button>
+        </Button>
       </div>
 
       {entry.status === 'loading' && (
-        <p className="plugin-hint">正在读取插件隔离状态…</p>
+        <p className={cn('plugin-hint', hintClass)}>
+          正在读取插件隔离状态…
+        </p>
       )}
 
       {entry.status === 'error' && (
-        <div className="plugin-error" role="alert">
+        <div className={cn('plugin-error', errorAlertClass)} role="alert">
           <span>隔离状态不可用：{statusError}</span>
-          <button
+          <Button
             type="button"
-            className="plugin-link-button"
+            variant="outline"
+            size="xs"
+            className="plugin-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
             aria-label={`重试刷新隔离状态 ${plugin.id}`}
             onClick={onRetryStatus}
           >
             重试
-          </button>
+          </Button>
         </div>
       )}
 
       {status !== null && isolation !== null && (
         <>
-          <p className="plugin-isolation-desc">
+          <p className="plugin-isolation-desc m-0 text-ui-xs leading-5 text-foreground-subtle">
             {isolation.conflict
               ? `宿主把可执行插件报告为 DeclarativeInProcess；UI 按 fail-closed 显示 Unavailable。${status.isolation}`
               : (status.isolation || isolationDescription(isolation.tier))}
           </p>
 
-          <dl className="plugin-meta plugin-isolation-meta">
-            <dt>HostState</dt>
-            <dd>
+          <dl className="plugin-meta plugin-isolation-meta grid grid-cols-[58px_minmax(0,1fr)] gap-x-2 gap-y-1 text-ui-xs">
+            <dt className="text-foreground-subtle">HostState</dt>
+            <dd className="min-w-0 text-foreground-subtle">
               {isolation.executable ? (
-                <span className="plugin-chip">
+                <span
+                  className={cn(
+                    'plugin-chip',
+                    chipBaseClass,
+                    hostStateTone(state),
+                  )}
+                >
                   {hostStateLabel(state)}（{state}）
                 </span>
               ) : (
@@ -276,21 +346,21 @@ export function IsolationPanel({
             </dd>
             {isolation.executable && (
               <>
-                <dt>最近崩溃</dt>
-                <dd>
+                <dt className="text-foreground-subtle">最近崩溃</dt>
+                <dd className="min-w-0 text-foreground-subtle">
                   {status.lastCrashAt === null
                     ? '无'
                     : formatTimestamp(status.lastCrashAt)}
                 </dd>
-                <dt>退出码</dt>
-                <dd>
+                <dt className="text-foreground-subtle">退出码</dt>
+                <dd className="min-w-0 text-foreground-subtle">
                   {status.lastExitCode === null
                     ? '—'
                     : String(status.lastExitCode)}
                 </dd>
-                <dt>沙箱</dt>
-                <dd>
-                  <code className="plugin-code">
+                <dt className="text-foreground-subtle">沙箱</dt>
+                <dd className="min-w-0 text-foreground-subtle">
+                  <code className={cn('plugin-code', codeClass)}>
                     {status.sandbox ?? '未报告'}
                   </code>
                 </dd>
@@ -299,7 +369,13 @@ export function IsolationPanel({
           </dl>
 
           {isolation.unavailable && (
-            <div className="plugin-error plugin-isolation-unavailable" role="alert">
+            <div
+              className={cn(
+                'plugin-error plugin-isolation-unavailable',
+                errorAlertClass,
+              )}
+              role="alert"
+            >
               <span>
                 {isolation.conflict
                   ? '隔离档位冲突：可执行插件必须走沙箱，已按失败关闭处理。'
@@ -309,7 +385,13 @@ export function IsolationPanel({
           )}
 
           {isolation.executable && state === 'crashed' && (
-            <div className="plugin-error plugin-isolation-crash" role="alert">
+            <div
+              className={cn(
+                'plugin-error plugin-isolation-crash',
+                errorAlertClass,
+              )}
+              role="alert"
+            >
               <span>
                 插件进程已崩溃
                 {status.lastExitCode === null
@@ -321,94 +403,112 @@ export function IsolationPanel({
           )}
 
           {actionError !== null && (
-            <div className="plugin-error" role="alert">
+            <div className={cn('plugin-error', errorAlertClass)} role="alert">
               <span>{actionError}</span>
-              <span className="plugin-isolation-alert-actions">
+              <span className="plugin-isolation-alert-actions flex shrink-0 flex-wrap gap-1">
                 {lastAction !== null && (
-                  <button
+                  <Button
                     type="button"
-                    className="plugin-link-button"
+                    variant="ghost"
+                    size="xs"
+                    className="plugin-link-button h-5 px-1.5 text-ui-2xs"
                     aria-label={`重试${ACTION_LABELS[lastAction]}插件 ${plugin.id}`}
                     disabled={busy !== null}
                     onClick={() => void runLifecycle(lastAction)}
                   >
                     重试
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
-                  className="plugin-link-button"
+                  variant="ghost"
+                  size="xs"
+                  className="plugin-link-button h-5 px-1.5 text-ui-2xs"
                   aria-label={`关闭隔离错误 ${plugin.id}`}
                   onClick={() => setActionError(null)}
                 >
                   关闭
-                </button>
+                </Button>
               </span>
             </div>
           )}
 
           {isolation.executable && host === null && (
-            <p className="plugin-hint">
+            <p className={cn('plugin-hint', hintClass)}>
               宿主未提供 plugin_host_* 命令，无法控制隔离进程或执行调用测试。
             </p>
           )}
 
           {canOperate && (
-            <div className="plugin-actions">
+            <div className="plugin-actions flex flex-wrap items-center gap-1.5">
               {state === 'stopped' && (
-                <button
+                <Button
                   type="button"
-                  className="plugin-primary"
+                  size="sm"
+                  className="plugin-primary h-6 gap-1 px-2.5 text-ui-xs"
                   aria-label={`启动插件 ${plugin.id}`}
                   disabled={busy !== null}
                   onClick={() => void runLifecycle('start')}
                 >
+                  <Play className="size-3" aria-hidden="true" />
                   {busy === 'start' ? '启动中…' : '启动'}
-                </button>
+                </Button>
               )}
               {state === 'starting' && (
-                <button
+                <Button
                   type="button"
-                  className="plugin-secondary"
+                  variant="outline"
+                  size="sm"
+                  className="plugin-secondary h-6 gap-1 px-2.5 text-ui-xs"
                   aria-label={`停止插件 ${plugin.id}`}
                   disabled={busy !== null}
                   onClick={() => void runLifecycle('stop')}
                 >
+                  <Square className="size-3" aria-hidden="true" />
                   {busy === 'stop' ? '停止中…' : '停止'}
-                </button>
+                </Button>
               )}
               {state === 'ready' && (
                 <>
-                  <button
+                  <Button
                     type="button"
-                    className="plugin-secondary"
+                    variant="outline"
+                    size="sm"
+                    className="plugin-secondary h-6 gap-1 px-2.5 text-ui-xs"
                     aria-label={`停止插件 ${plugin.id}`}
                     disabled={busy !== null}
                     onClick={() => void runLifecycle('stop')}
                   >
+                    <Square className="size-3" aria-hidden="true" />
                     {busy === 'stop' ? '停止中…' : '停止'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="plugin-secondary"
+                    variant="outline"
+                    size="sm"
+                    className="plugin-secondary h-6 gap-1 px-2.5 text-ui-xs"
                     aria-label={`重启插件 ${plugin.id}`}
                     disabled={busy !== null}
                     onClick={() => void runLifecycle('restart')}
                   >
+                    <RotateCcw className="size-3" aria-hidden="true" />
                     {busy === 'restart' ? '重启中…' : '重启'}
-                  </button>
+                  </Button>
                 </>
               )}
               {state === 'crashed' && (
-                <button
+                <Button
                   type="button"
-                  className="plugin-secondary"
+                  variant="outline"
+                  size="sm"
+                  className="plugin-secondary h-6 gap-1 px-2.5 text-ui-xs"
                   aria-label={`重启插件 ${plugin.id}`}
                   disabled={busy !== null}
                   onClick={() => void runLifecycle('restart')}
                 >
+                  <RotateCcw className="size-3" aria-hidden="true" />
                   {busy === 'restart' ? '重启中…' : '重启'}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -416,15 +516,20 @@ export function IsolationPanel({
           {isolation.executable &&
             !isolation.unavailable &&
             host !== null && (
-              <div className="plugin-isolation-call">
-                <h4 className="plugin-isolation-subtitle">调用测试</h4>
-                <div className="plugin-field">
-                  <label className="plugin-label" htmlFor={`${baseId}-capability`}>
+              <div className="plugin-isolation-call flex flex-col gap-2 border-t border-dashed border-border pt-2.5">
+                <h4 className="plugin-isolation-subtitle m-0 text-ui-xs font-semibold tracking-wide text-foreground-subtle">
+                  调用测试
+                </h4>
+                <div className="plugin-field flex min-w-0 flex-col gap-1">
+                  <label
+                    className={cn('plugin-label', fieldLabelClass)}
+                    htmlFor={`${baseId}-capability`}
+                  >
                     capability
                   </label>
                   <select
                     id={`${baseId}-capability`}
-                    className="plugin-select"
+                    className={cn('plugin-select', nativeSelectClass)}
                     aria-label={`调用 capability ${plugin.id}`}
                     value={selectedCapability}
                     disabled={capabilities.length === 0 || busy !== null}
@@ -440,13 +545,16 @@ export function IsolationPanel({
                     ))}
                   </select>
                 </div>
-                <div className="plugin-field">
-                  <label className="plugin-label" htmlFor={`${baseId}-payload`}>
+                <div className="plugin-field flex min-w-0 flex-col gap-1">
+                  <label
+                    className={cn('plugin-label', fieldLabelClass)}
+                    htmlFor={`${baseId}-payload`}
+                  >
                     调用 payload（JSON）
                   </label>
-                  <textarea
+                  <Textarea
                     id={`${baseId}-payload`}
-                    className="plugin-input plugin-textarea"
+                    className="plugin-input plugin-textarea min-h-16 resize-y font-mono text-ui-2xs"
                     aria-label={`调用 payload ${plugin.id}`}
                     placeholder='{"key":"value"}'
                     rows={3}
@@ -454,10 +562,12 @@ export function IsolationPanel({
                     onChange={(event) => setPayloadText(event.target.value)}
                   />
                 </div>
-                <div className="plugin-actions">
-                  <button
+                <div className="plugin-actions flex flex-wrap items-center gap-1.5">
+                  <Button
                     type="button"
-                    className="plugin-secondary"
+                    variant="outline"
+                    size="sm"
+                    className="plugin-secondary h-6 px-2.5 text-ui-xs"
                     aria-label={`调用插件 ${plugin.id}`}
                     disabled={
                       !canCall ||
@@ -468,59 +578,65 @@ export function IsolationPanel({
                     onClick={() => void submitCall()}
                   >
                     {callBusy ? '调用中…' : '调用'}
-                  </button>
+                  </Button>
                   {state !== 'ready' && (
-                    <span className="plugin-hint">
+                    <span className={cn('plugin-hint', hintClass)}>
                       插件未就绪（{hostStateLabel(state)}），启动后可调用。
                     </span>
                   )}
                   {capabilities.length === 0 && (
-                    <span className="plugin-hint">
+                    <span className={cn('plugin-hint', hintClass)}>
                       无 capability schema：宿主未提供可选能力，暂不可调用。
                     </span>
                   )}
                 </div>
 
                 {callError !== null && (
-                  <div className="plugin-error" role="alert">
+                  <div className={cn('plugin-error', errorAlertClass)} role="alert">
                     <span>{callError}</span>
-                    <span className="plugin-isolation-alert-actions">
-                      <button
+                    <span className="plugin-isolation-alert-actions flex shrink-0 flex-wrap gap-1">
+                      <Button
                         type="button"
-                        className="plugin-link-button"
+                        variant="ghost"
+                        size="xs"
+                        className="plugin-link-button h-5 px-1.5 text-ui-2xs"
                         aria-label={`重试调用插件 ${plugin.id}`}
                         disabled={callBusy}
                         onClick={() => void submitCall()}
                       >
                         重试调用
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="plugin-link-button"
+                        variant="ghost"
+                        size="xs"
+                        className="plugin-link-button h-5 px-1.5 text-ui-2xs"
                         aria-label={`关闭调用错误 ${plugin.id}`}
                         onClick={() => setCallError(null)}
                       >
                         关闭
-                      </button>
+                      </Button>
                     </span>
                   </div>
                 )}
 
                 {callResult !== null && (
                   <div
-                    className="plugin-isolation-result"
+                    className="plugin-isolation-result flex flex-col gap-1 rounded-lg border border-border bg-card p-2"
                     role="status"
                     aria-label={`调用结果 ${plugin.id}`}
                   >
-                    <div className="plugin-isolation-result-head">
-                      <span>{callResult.ok ? '调用成功' : '调用失败'}</span>
+                    <div className="plugin-isolation-result-head flex flex-wrap items-center gap-1.5 text-ui-xs text-foreground">
+                      <span>
+                        {callResult.ok ? '调用成功' : '调用失败'}
+                      </span>
                       {callResult.requestId !== null && (
-                        <code className="plugin-code">
+                        <code className={cn('plugin-code', codeClass)}>
                           requestId: {callResult.requestId}
                         </code>
                       )}
                     </div>
-                    <pre className="plugin-json">
+                    <pre className="plugin-json m-0 max-h-44 overflow-auto font-mono text-ui-2xs leading-5 break-words whitespace-pre-wrap text-foreground-subtle">
                       {formatJsonValue(callResult.payload)}
                     </pre>
                   </div>

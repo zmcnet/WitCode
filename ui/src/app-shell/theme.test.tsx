@@ -21,6 +21,7 @@ function Harness() {
 beforeEach(() => {
   window.localStorage.clear()
   delete document.documentElement.dataset.theme
+  document.documentElement.classList.remove('dark', 'theme-zai-light', 'theme-zai-dark')
 })
 
 afterEach(() => {
@@ -46,12 +47,18 @@ describe('theme', () => {
 
     expect(screen.getByRole('button').textContent).toBe('dark')
     expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.classList.contains('theme-zai-dark')).toBe(true)
+    expect(document.documentElement.classList.contains('theme-zai-light')).toBe(false)
     expect(readThemeChoice()).toBe('dark')
 
     fireEvent.click(screen.getByRole('button'))
 
     expect(screen.getByRole('button').textContent).toBe('light')
     expect(document.documentElement.dataset.theme).toBe('light')
+    expect(document.documentElement.classList.contains('theme-zai-light')).toBe(true)
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.classList.contains('theme-zai-dark')).toBe(false)
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
   })
 })

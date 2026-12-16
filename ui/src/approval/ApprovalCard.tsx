@@ -1,5 +1,20 @@
 import { useId, useState } from 'react'
 import {
+  Ban,
+  Check,
+  CircleAlert,
+  Clock,
+  Pencil,
+  Plug,
+  Terminal,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { Alert } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { cn } from '../components/lib/utils'
+import {
   approvalDecisionIntent,
   type ApprovalDecisionIntent,
 } from '../lib/approvalIntent'
@@ -18,8 +33,10 @@ import type {
   ApprovalCommandSubject,
   ApprovalDeleteSubject,
   ApprovalEditSubject,
+  ApprovalKind,
   ApprovalMcpSubject,
   ApprovalScope,
+  RiskLevel,
 } from './types'
 import './approval.css'
 
@@ -46,6 +63,21 @@ const EMPTY_DRAFT: Draft = {
   scope: 'session',
   scopeConfirmed: false,
 }
+
+const RISK_BADGE_CLASS: Record<RiskLevel, string> = {
+  low: 'border-transparent bg-success-surface text-success-surface-foreground',
+  medium: 'border-transparent bg-warning-surface text-warning-surface-foreground',
+  high: 'border-transparent bg-destructive-surface text-destructive-surface-foreground',
+  critical: 'border-transparent bg-destructive text-destructive-foreground',
+}
+
+const FIELD_LABEL_CLASS =
+  'approval-field-label text-ui-xs font-medium text-foreground-subtlest'
+const CODE_BLOCK_CLASS =
+  'approval-code m-0 overflow-auto rounded-md border border-border bg-background px-2.5 py-2 font-mono text-ui-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused'
+const HINT_CLASS = 'approval-hint text-ui-sm leading-relaxed text-foreground-subtlest'
+const WARN_NOTE_CLASS =
+  'approval-note approval-note-warn rounded-md border border-warning/30 bg-warning-surface px-2.5 py-2 leading-relaxed text-warning-surface-foreground'
 
 function draftKey(model: ApprovalCardModel): string {
   return `${model.itemId}\u0000${model.correlationId}\u0000${model.argsHash}`
@@ -74,26 +106,65 @@ function formatJson(value: unknown): string {
   }
 }
 
+function KindIcon({ kind }: { kind: ApprovalKind }) {
+  switch (kind) {
+    case 'command':
+      return <Terminal className="size-4" aria-hidden="true" />
+    case 'edit':
+      return <Pencil className="size-4" aria-hidden="true" />
+    case 'delete':
+      return <Trash2 className="size-4" aria-hidden="true" />
+    case 'mcp':
+      return <Plug className="size-4" aria-hidden="true" />
+  }
+}
+
+function ActionIcon({ action }: { action: ApprovalAction }) {
+  switch (action) {
+    case 'approve':
+      return <Check className="size-3.5" aria-hidden="true" />
+    case 'approve_for_session':
+      return <Clock className="size-3.5" aria-hidden="true" />
+    case 'deny':
+      return <X className="size-3.5" aria-hidden="true" />
+    case 'abort':
+      return <Ban className="size-3.5" aria-hidden="true" />
+  }
+}
+
 function MissingSubject({ kind }: { kind: ApprovalCardModel['kind'] }) {
   return (
-    <p className="approval-note approval-note-warn">
-      缺少{KIND_LABELS[kind]}详情，无法预览。（fail-closed：请拒绝或中止）
-    </p>
+    <Alert className={cn(WARN_NOTE_CLASS, 'approval-note-warn')}>
+      <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+      <span>
+        缺少{KIND_LABELS[kind]}详情，无法预览。（fail-closed：请拒绝或中止）
+      </span>
+    </Alert>
   )
 }
 
 function CommandSubjectView({ subject }: { subject: ApprovalCommandSubject }) {
   return (
-    <section className="approval-subject" aria-label="命令详情">
-      <div className="approval-field">
-        <span className="approval-field-label">命令</span>
-        <pre className="approval-code approval-command-argv">
+    <section
+      className="approval-subject flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface p-3"
+      aria-label="命令详情"
+    >
+      <div className="approval-field flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL_CLASS}>命令</span>
+        <pre
+          className={cn(
+            CODE_BLOCK_CLASS,
+            'approval-command-argv whitespace-pre-wrap [overflow-wrap:anywhere]',
+          )}
+        >
           {formatArgv(subject.argv) || '（空命令）'}
         </pre>
       </div>
-      <div className="approval-field">
-        <span className="approval-field-label">工作目录</span>
-        <code className="approval-path">{subject.cwd}</code>
+      <div className="approval-field flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL_CLASS}>工作目录</span>
+        <code className="approval-path inline-block w-fit max-w-full rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-ui-sm text-foreground [overflow-wrap:anywhere]">
+          {subject.cwd}
+        </code>
       </div>
     </section>
   )
@@ -101,13 +172,18 @@ function CommandSubjectView({ subject }: { subject: ApprovalCommandSubject }) {
 
 function EditSubjectView({ subject }: { subject: ApprovalEditSubject }) {
   return (
-    <section className="approval-subject" aria-label="编辑详情">
-      <div className="approval-field">
-        <span className="approval-field-label">文件</span>
-        <code className="approval-path">{subject.path}</code>
+    <section
+      className="approval-subject flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface p-3"
+      aria-label="编辑详情"
+    >
+      <div className="approval-field flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL_CLASS}>文件</span>
+        <code className="approval-path inline-block w-fit max-w-full rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-ui-sm text-foreground [overflow-wrap:anywhere]">
+          {subject.path}
+        </code>
       </div>
-      <div className="approval-field">
-        <span className="approval-field-label">变更预览</span>
+      <div className="approval-field flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL_CLASS}>变更预览</span>
         <DiffView diff={subject.diff} />
       </div>
     </section>
@@ -116,18 +192,23 @@ function EditSubjectView({ subject }: { subject: ApprovalEditSubject }) {
 
 function DeleteSubjectView({ subject }: { subject: ApprovalDeleteSubject }) {
   return (
-    <section className="approval-subject" aria-label="删除详情">
-      <div className="approval-field">
-        <span className="approval-field-label">
+    <section
+      className="approval-subject flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface p-3"
+      aria-label="删除详情"
+    >
+      <div className="approval-field flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL_CLASS}>
           待删除文件（{subject.paths.length}）
         </span>
         {subject.paths.length === 0 ? (
-          <p className="approval-hint">未提供删除路径。</p>
+          <p className={HINT_CLASS}>未提供删除路径。</p>
         ) : (
-          <ul className="approval-paths">
+          <ul className="approval-paths m-0 list-disc pl-5 font-mono text-ui-sm text-foreground marker:text-foreground-subtlest [&>li+li]:mt-1">
             {subject.paths.map((path, index) => (
               <li key={`${index}:${path}`}>
-                <code className="approval-path">{path}</code>
+                <code className="approval-path font-mono text-ui-sm text-foreground [overflow-wrap:anywhere]">
+                  {path}
+                </code>
               </li>
             ))}
           </ul>
@@ -139,20 +220,27 @@ function DeleteSubjectView({ subject }: { subject: ApprovalDeleteSubject }) {
 
 function McpSubjectView({ subject }: { subject: ApprovalMcpSubject }) {
   return (
-    <section className="approval-subject" aria-label="MCP 调用详情">
-      <div className="approval-mcp-head">
-        <div className="approval-field">
-          <span className="approval-field-label">Server</span>
-          <code className="approval-path">{subject.serverId}</code>
+    <section
+      className="approval-subject flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface p-3"
+      aria-label="MCP 调用详情"
+    >
+      <div className="approval-mcp-head grid grid-cols-2 gap-2.5">
+        <div className="approval-field flex min-w-0 flex-col gap-1">
+          <span className={FIELD_LABEL_CLASS}>Server</span>
+          <code className="approval-path inline-block w-fit max-w-full rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-ui-sm text-foreground [overflow-wrap:anywhere]">
+            {subject.serverId}
+          </code>
         </div>
-        <div className="approval-field">
-          <span className="approval-field-label">Tool</span>
-          <code className="approval-path">{subject.toolName}</code>
+        <div className="approval-field flex min-w-0 flex-col gap-1">
+          <span className={FIELD_LABEL_CLASS}>Tool</span>
+          <code className="approval-path inline-block w-fit max-w-full rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-ui-sm text-foreground [overflow-wrap:anywhere]">
+            {subject.toolName}
+          </code>
         </div>
       </div>
-      <div className="approval-field">
-        <span className="approval-field-label">参数</span>
-        <pre className="approval-code approval-mcp-args">
+      <div className="approval-field flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL_CLASS}>参数</span>
+        <pre className={cn(CODE_BLOCK_CLASS, 'approval-mcp-args max-h-56')}>
           {formatJson(subject.args)}
         </pre>
       </div>
@@ -193,32 +281,38 @@ interface ActionButtonProps {
   action: ApprovalAction
   onClick: () => void
   disabled: boolean
-  variant?: 'primary' | 'default' | 'ghost'
+  variant?: 'primary' | 'outline' | 'ghost'
 }
 
 function ActionButton({
   action,
   onClick,
   disabled,
-  variant = 'default',
+  variant = 'outline',
 }: ActionButtonProps) {
-  const className =
-    variant === 'primary'
-      ? 'btn btn-primary'
-      : variant === 'ghost'
-        ? 'btn btn-ghost'
-        : 'btn'
+  const buttonVariant =
+    variant === 'primary' ? 'default' : variant === 'ghost' ? 'ghost' : 'outline'
 
   return (
-    <button
+    <Button
       type="button"
-      className={className}
+      variant={buttonVariant}
+      size="default"
+      className={cn(
+        'approval-action-button rounded-lg',
+        action === 'abort' &&
+          'text-foreground-subtle hover:bg-destructive/10 hover:text-destructive',
+        action === 'deny' && 'text-foreground-subtle hover:text-foreground',
+      )}
       disabled={disabled}
       onClick={onClick}
     >
-      {ACTION_LABELS[action]}{' '}
-      <span className="approval-action-en">{ACTION_EN_LABELS[action]}</span>
-    </button>
+      <ActionIcon action={action} />
+      {ACTION_LABELS[action]}
+      <span className="approval-action-en text-ui-xs font-normal opacity-60">
+        {ACTION_EN_LABELS[action]}
+      </span>
+    </Button>
   )
 }
 
@@ -281,28 +375,52 @@ export function ApprovalCard({
 
   return (
     <article
-      className={`approval-card approval-card-${model.kind} approval-risk-${model.riskLevel}`}
+      className={cn(
+        `approval-card approval-card-${model.kind} approval-risk-${model.riskLevel}`,
+        'flex min-w-0 flex-col gap-3 rounded-xl border border-card-border bg-card p-4 text-ui-base text-foreground shadow-xs',
+        busy && 'opacity-75',
+      )}
       aria-labelledby={titleId}
       aria-busy={busy}
       data-item-id={model.itemId}
       data-correlation-id={model.correlationId}
       data-args-hash={model.argsHash}
     >
-      <header className="approval-card-header">
-        <div className="approval-card-heading">
-          <h3 id={titleId} className="approval-card-title">
+      <header className="approval-card-header flex min-w-0 flex-col gap-1.5">
+        <div className="approval-card-heading flex min-w-0 flex-wrap items-center gap-2">
+          <span
+            className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground-subtle"
+            aria-hidden="true"
+          >
+            <KindIcon kind={model.kind} />
+          </span>
+          <h3
+            id={titleId}
+            className="approval-card-title min-w-0 text-ui-base font-medium text-foreground"
+          >
             {model.title}
           </h3>
-          <span className="approval-kind-badge">{KIND_LABELS[model.kind]}</span>
-          <span
-            className={`approval-risk-badge approval-risk-badge-${model.riskLevel}`}
+          <Badge
+            variant="secondary"
+            className="approval-kind-badge border-transparent bg-tag text-foreground-subtle"
+          >
+            {KIND_LABELS[model.kind]}
+          </Badge>
+          <Badge
+            variant="secondary"
+            className={cn(
+              `approval-risk-badge approval-risk-badge-${model.riskLevel}`,
+              RISK_BADGE_CLASS[model.riskLevel],
+            )}
             aria-label={`风险等级：${RISK_LABELS[model.riskLevel]}`}
           >
             风险 {RISK_LABELS[model.riskLevel]}
-          </span>
+          </Badge>
         </div>
-        <p className="approval-reason">{model.reason}</p>
-        <p className="approval-meta">
+        <p className="approval-reason break-words text-ui-sm leading-relaxed text-foreground-subtle">
+          {model.reason}
+        </p>
+        <p className="approval-meta flex flex-wrap gap-x-3 gap-y-1 font-mono text-ui-xs text-foreground-subtlest">
           <span title={model.correlationId}>
             correlation {shortId(model.correlationId)}
           </span>
@@ -312,7 +430,7 @@ export function ApprovalCard({
 
       <SubjectDetails model={model} />
 
-      <footer className="approval-actions">
+      <footer className="approval-actions flex flex-wrap items-center gap-1.5">
         {has('approve') && (
           <ActionButton
             action="approve"
@@ -324,6 +442,7 @@ export function ApprovalCard({
         {has('approve_for_session') && (
           <ActionButton
             action="approve_for_session"
+            variant="outline"
             disabled={busy}
             onClick={openSessionPanel}
           />
@@ -345,41 +464,56 @@ export function ApprovalCard({
           />
         )}
         {model.actions.length === 0 && (
-          <p className="approval-hint">宿主未提供可用的审批操作。</p>
+          <p className={HINT_CLASS}>宿主未提供可用的审批操作。</p>
         )}
       </footer>
 
       {draft.mode === 'deny' && has('deny') && (
-        <div className="approval-panel" role="group" aria-label="拒绝审批">
+        <div
+          className="approval-panel flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-3"
+          role="group"
+          aria-label="拒绝审批"
+        >
           <RejectionInput
             kind={model.kind}
             value={draft.reason}
             disabled={busy}
             onChange={(reason) => updateDraft({ reason })}
           />
-          <div className="approval-panel-actions">
-            <button
+          <div className="approval-panel-actions flex flex-wrap items-center justify-end gap-1.5">
+            <Button
               type="button"
-              className="btn btn-ghost"
+              variant="ghost"
+              size="default"
+              className="rounded-lg"
               disabled={busy}
               onClick={closePanel}
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn btn-danger"
+              variant="outline"
+              size="default"
+              className="rounded-lg border-destructive/40 text-destructive hover:border-destructive/50 hover:bg-destructive-surface hover:text-destructive-surface-foreground"
               disabled={busy}
               onClick={() => emit('deny', draft.reason)}
             >
-              确认拒绝 <span className="approval-action-en">Confirm deny</span>
-            </button>
+              确认拒绝{' '}
+              <span className="approval-action-en text-ui-xs font-normal opacity-60">
+                Confirm deny
+              </span>
+            </Button>
           </div>
         </div>
       )}
 
       {draft.mode === 'session' && has('approve_for_session') && (
-        <div className="approval-panel" role="group" aria-label="会话批准确认">
+        <div
+          className="approval-panel flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-3"
+          role="group"
+          aria-label="会话批准确认"
+        >
           <ScopeConfirm
             scope={draft.scope}
             confirmed={draft.scopeConfirmed}
@@ -391,23 +525,30 @@ export function ApprovalCard({
               updateDraft({ scopeConfirmed })
             }
           />
-          <div className="approval-panel-actions">
-            <button
+          <div className="approval-panel-actions flex flex-wrap items-center justify-end gap-1.5">
+            <Button
               type="button"
-              className="btn btn-ghost"
+              variant="ghost"
+              size="default"
+              className="rounded-lg"
               disabled={busy}
               onClick={closePanel}
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn btn-primary"
+              variant="default"
+              size="default"
+              className="rounded-lg"
               disabled={busy || confirmScope}
               onClick={() => emit('approve_for_session', undefined, draft.scope)}
             >
-              确认批准 <span className="approval-action-en">Confirm</span>
-            </button>
+              确认批准{' '}
+              <span className="approval-action-en text-ui-xs font-normal opacity-60">
+                Confirm
+              </span>
+            </Button>
           </div>
         </div>
       )}

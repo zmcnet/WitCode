@@ -1,5 +1,36 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import {
+  Brain,
+  Clock,
+  Inbox,
+  LockKeyhole,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react'
+import { cn } from '../components/lib/utils'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
+import { Textarea } from '../components/ui/textarea'
 import { formatTimestamp } from '../panels/panelUtils'
+import {
+  chipBaseClass,
+  errorAlertClass,
+  errorBoxClass,
+  fieldLabelClass,
+  ghostActionClass,
+  hintClass,
+  infoChipClass,
+  nativeCheckboxClass,
+  nativeSelectClass,
+  neutralChipClass,
+  noticeAlertClass,
+  sectionCardClass,
+  sectionHeaderClass,
+  sectionTitleClass,
+} from '../panels/fieldStyles'
 import { draftToWrite, memoryErrorMessage, type MemoryApi } from './api'
 import {
   MEMORY_DURABILITY_LABELS,
@@ -374,21 +405,37 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
   }
 
   return (
-    <div className="memory-panel">
-      <section className="memory-section" aria-labelledby={`${baseId}-incognito`}>
-        <h3 id={`${baseId}-incognito`} className="memory-section-title">
+    <div className="memory-panel flex min-w-0 flex-col gap-2.5">
+      <section
+        className={cn('memory-section', sectionCardClass)}
+        aria-labelledby={`${baseId}-incognito`}
+      >
+        <h3
+          id={`${baseId}-incognito`}
+          className={cn('memory-section-title', sectionTitleClass)}
+        >
+          <LockKeyhole
+            className="size-3.5 text-foreground-subtle"
+            aria-hidden="true"
+          />
           隐私
         </h3>
-        <label className="memory-toggle">
+        <label
+          className={cn(
+            'memory-toggle flex items-center gap-2.5 text-ui-sm font-medium text-foreground',
+            sessionId === null && 'text-foreground-subtle',
+          )}
+        >
           <input
             type="checkbox"
+            className={nativeCheckboxClass}
             checked={incognito}
             disabled={sessionId === null || incognitoBusy}
             onChange={(event) => void toggleIncognito(event.target.checked)}
           />
           <span>Incognito（当前会话）</span>
         </label>
-        <p className="memory-hint">
+        <p className={cn('memory-hint', hintClass)}>
           {sessionId === null
             ? '打开会话后可切换 Incognito。'
             : incognito
@@ -398,101 +445,140 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
       </section>
 
       {actionError !== null && (
-        <div className="memory-error" role="alert">
+        <div className={cn('memory-error', errorAlertClass)} role="alert">
           <span>{actionError}</span>
-          <button
+          <Button
             type="button"
-            className="memory-link-button"
+            variant="ghost"
+            size="xs"
+            className="memory-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
             onClick={() => setActionError(null)}
           >
             关闭
-          </button>
+          </Button>
         </div>
       )}
       {notice !== null && (
-        <div className="memory-notice" role="status">
+        <div className={cn('memory-notice', noticeAlertClass)} role="status">
           <span>{notice}</span>
-          <button
+          <Button
             type="button"
-            className="memory-link-button"
+            variant="ghost"
+            size="xs"
+            className="memory-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
             onClick={() => setNotice(null)}
           >
             关闭
-          </button>
+          </Button>
         </div>
       )}
 
       <section
-        className="memory-section"
+        className={cn('memory-section', sectionCardClass)}
         aria-labelledby={`${baseId}-candidates`}
       >
-        <div className="memory-section-head">
-          <h3 id={`${baseId}-candidates`} className="memory-section-title">
+        <div className={sectionHeaderClass}>
+          <h3
+            id={`${baseId}-candidates`}
+            className={cn('memory-section-title', sectionTitleClass)}
+          >
+            <Inbox
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
             待审核候选 · {candidates.length}
           </h3>
-          <button
+          <Button
             type="button"
-            className="memory-link-button"
+            variant="ghost"
+            size="sm"
+            className={cn('memory-link-button', ghostActionClass)}
             onClick={retryCandidates}
             disabled={candidatesLoading}
           >
+            <RefreshCw className="size-3" aria-hidden="true" />
             刷新
-          </button>
+          </Button>
         </div>
 
         {sessionId === null ? (
-          <p className="memory-hint">打开会话后可审核自动抽取的记忆候选。</p>
+          <p className={cn('memory-hint', hintClass)}>
+            打开会话后可审核自动抽取的记忆候选。
+          </p>
         ) : (
           <>
             {candidatesLoading && (
-              <p className="memory-hint">正在加载候选…</p>
+              <p className={cn('memory-hint', hintClass)}>正在加载候选…</p>
             )}
             {candidatesError !== null && (
-              <div className="memory-error" role="alert">
+              <div className={cn('memory-error', errorAlertClass)} role="alert">
                 <span>候选加载失败：{candidatesError}</span>
-                <button
+                <Button
                   type="button"
-                  className="memory-link-button"
+                  variant="outline"
+                  size="xs"
+                  className="memory-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
                   onClick={retryCandidates}
                 >
                   重试
-                </button>
+                </Button>
               </div>
             )}
             {!candidatesLoading &&
               candidatesError === null &&
               candidates.length === 0 && (
-                <p className="memory-hint">暂无待审核记忆。</p>
+                <p className={cn('memory-hint', hintClass)}>暂无待审核记忆。</p>
               )}
             {candidates.length > 0 && (
-              <ul className="memory-candidate-list">
+              <ul className="memory-candidate-list flex min-w-0 flex-col gap-1.5">
                 {candidates.map((candidate) => (
                   <li
                     key={candidate.candidateId}
-                    className="memory-candidate"
+                    className="memory-candidate flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-surface p-2.5"
                     aria-label={`候选 ${candidate.candidateId}`}
                   >
-                    <div className="memory-candidate-head">
-                      <span className="memory-confidence">
+                    <div className="memory-candidate-head flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'memory-confidence',
+                          chipBaseClass,
+                          infoChipClass,
+                        )}
+                      >
                         置信度 {(candidate.confidence * 100).toFixed(0)}%
                       </span>
-                      <span className="memory-chip">
+                      <span
+                        className={cn(
+                          'memory-chip',
+                          chipBaseClass,
+                          neutralChipClass,
+                        )}
+                      >
                         {MEMORY_SCOPE_LABELS[candidate.record.scope]}
                       </span>
-                      <span className="memory-chip">
+                      <span
+                        className={cn(
+                          'memory-chip',
+                          chipBaseClass,
+                          neutralChipClass,
+                        )}
+                      >
                         {MEMORY_KIND_LABELS[candidate.record.kind]}
                       </span>
                     </div>
-                    <p className="memory-content">
+                    <p className="memory-content m-0 text-ui-sm leading-5 break-words whitespace-pre-wrap text-foreground">
                       {candidate.record.content}
                     </p>
                     {candidate.reason.length > 0 && (
-                      <p className="memory-hint">抽取理由：{candidate.reason}</p>
+                      <p className={cn('memory-hint', hintClass)}>
+                        抽取理由：{candidate.reason}
+                      </p>
                     )}
-                    <div className="memory-record-actions">
-                      <button
+                    <div className="memory-record-actions flex flex-wrap items-center gap-1.5">
+                      <Button
                         type="button"
-                        className="memory-primary"
+                        size="sm"
+                        className="memory-primary h-6 px-2.5 text-ui-xs"
                         disabled={busyCandidate !== null}
                         onClick={() =>
                           void answerCandidate(candidate.candidateId, true)
@@ -501,17 +587,19 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
                         {busyCandidate === candidate.candidateId
                           ? '处理中…'
                           : '确认'}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="memory-secondary"
+                        variant="outline"
+                        size="sm"
+                        className="memory-secondary h-6 px-2.5 text-ui-xs"
                         disabled={busyCandidate !== null}
                         onClick={() =>
                           void answerCandidate(candidate.candidateId, false)
                         }
                       >
                         拒绝
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 ))}
@@ -521,36 +609,60 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
         )}
       </section>
 
-      <section className="memory-section" aria-labelledby={`${baseId}-active`}>
-        <div className="memory-section-head">
-          <h3 id={`${baseId}-active`} className="memory-section-title">
+      <section
+        className={cn('memory-section', sectionCardClass)}
+        aria-labelledby={`${baseId}-active`}
+      >
+        <div className={sectionHeaderClass}>
+          <h3
+            id={`${baseId}-active`}
+            className={cn('memory-section-title', sectionTitleClass)}
+          >
+            <Brain
+              className="size-3.5 text-foreground-subtle"
+              aria-hidden="true"
+            />
             活跃记忆 · {visibleRecords.length}
           </h3>
-          <button type="button" className="memory-link-button" onClick={openCreate}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="memory-link-button h-6 gap-1 px-2 text-ui-xs"
+            onClick={openCreate}
+          >
+            <Plus className="size-3" aria-hidden="true" />
             新增记忆
-          </button>
+          </Button>
         </div>
 
-        <div className="memory-filters">
-          <div className="memory-field">
-            <label className="memory-label" htmlFor={`${baseId}-search`}>
+        <div className="memory-filters grid grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-2">
+          <div className="memory-field flex min-w-0 flex-col gap-1">
+            <label
+              className={cn('memory-label', fieldLabelClass)}
+              htmlFor={`${baseId}-search`}
+            >
               搜索记忆
             </label>
-            <input
+            <Input
               id={`${baseId}-search`}
-              className="memory-input"
+              size="sm"
+              className="memory-input text-ui-sm"
               value={query}
               placeholder="按内容、标签或 scope key 过滤"
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
-          <div className="memory-field memory-field-narrow">
-            <label className="memory-label" htmlFor={`${baseId}-scope-filter`}>
+          <div className="memory-field memory-field-narrow flex min-w-0 flex-col gap-1">
+            <label
+              className={cn('memory-label', fieldLabelClass)}
+              htmlFor={`${baseId}-scope-filter`}
+            >
               按作用域筛选
             </label>
             <select
               id={`${baseId}-scope-filter`}
-              className="memory-select"
+              className={cn('memory-select', nativeSelectClass)}
               value={scopeFilter}
               onChange={(event) => {
                 const value = event.target.value
@@ -580,27 +692,35 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
 
         {formOpen && (
           <form
-            className="memory-form"
+            className="memory-form flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface p-2.5"
             aria-label={form.editingId === null ? '新增记忆' : '编辑记忆'}
             onSubmit={handleFormSubmit}
           >
-            <h4 className="memory-form-title">
+            <h4 className="memory-form-title m-0 text-ui-sm font-medium text-foreground">
               {form.editingId === null ? '新增记忆' : '编辑记忆'}
             </h4>
             {form.editingId !== null && (
-              <p className="memory-hint">
+              <p className={cn('memory-hint', hintClass)}>
                 保存会写入新版本并取代 memory:{form.editingId}；旧记录保留审计但不参与召回。
               </p>
             )}
 
-            <div className="memory-form-row">
-              <div className="memory-field">
-                <label className="memory-label" htmlFor={`${baseId}-form-scope`}>
+            <div className="memory-form-row grid grid-cols-2 gap-2">
+              <div
+                className={cn(
+                  'memory-field flex min-w-0 flex-col gap-1',
+                  !requiresScopeKey(form.scope) && 'col-span-2',
+                )}
+              >
+                <label
+                  className={cn('memory-label', fieldLabelClass)}
+                  htmlFor={`${baseId}-form-scope`}
+                >
                   作用域
                 </label>
                 <select
                   id={`${baseId}-form-scope`}
-                  className="memory-select"
+                  className={cn('memory-select', nativeSelectClass)}
                   value={form.scope}
                   onChange={(event) => {
                     const value = event.target.value
@@ -623,16 +743,17 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
               </div>
 
               {requiresScopeKey(form.scope) && (
-                <div className="memory-field">
+                <div className="memory-field flex min-w-0 flex-col gap-1">
                   <label
-                    className="memory-label"
+                    className={cn('memory-label', fieldLabelClass)}
                     htmlFor={`${baseId}-form-scope-key`}
                   >
                     scope key（仓库/工作区标识）
                   </label>
-                  <input
+                  <Input
                     id={`${baseId}-form-scope-key`}
-                    className="memory-input"
+                    size="sm"
+                    className="memory-input text-ui-sm"
                     value={form.scopeKey}
                     placeholder="如 witcode"
                     onChange={(event) =>
@@ -646,14 +767,17 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
               )}
             </div>
 
-            <div className="memory-form-row">
-              <div className="memory-field">
-                <label className="memory-label" htmlFor={`${baseId}-form-kind`}>
+            <div className="memory-form-row grid grid-cols-2 gap-2">
+              <div className="memory-field flex min-w-0 flex-col gap-1">
+                <label
+                  className={cn('memory-label', fieldLabelClass)}
+                  htmlFor={`${baseId}-form-kind`}
+                >
                   类型
                 </label>
                 <select
                   id={`${baseId}-form-kind`}
-                  className="memory-select"
+                  className={cn('memory-select', nativeSelectClass)}
                   value={form.kind}
                   onChange={(event) => {
                     const value = event.target.value as MemoryKind
@@ -670,20 +794,24 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
                 </select>
               </div>
 
-              <div className="memory-field">
+              <div className="memory-field flex min-w-0 flex-col gap-1">
                 <label
-                  className="memory-label"
+                  className={cn('memory-label', fieldLabelClass)}
                   htmlFor={`${baseId}-form-durability`}
                 >
                   持久性
                 </label>
                 <select
                   id={`${baseId}-form-durability`}
-                  className="memory-select"
+                  className={cn('memory-select', nativeSelectClass)}
                   value={form.durability}
                   onChange={(event) => {
                     const value = event.target.value
-                    if (value === 'permanent' || value === 'long' || value === 'session') {
+                    if (
+                      value === 'permanent' ||
+                      value === 'long' ||
+                      value === 'session'
+                    ) {
                       setForm((current) => ({
                         ...current,
                         durability: value,
@@ -700,17 +828,20 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
                   )}
                 </select>
               </div>
+            </div>
 
-              <div className="memory-field memory-field-narrow">
+            <div className="memory-form-row grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
+              <div className="memory-field memory-field-narrow flex min-w-0 flex-col gap-1">
                 <label
-                  className="memory-label"
+                  className={cn('memory-label', fieldLabelClass)}
                   htmlFor={`${baseId}-form-importance`}
                 >
                   重要度（0–1）
                 </label>
-                <input
+                <Input
                   id={`${baseId}-form-importance`}
-                  className="memory-input"
+                  size="sm"
+                  className="memory-input text-ui-sm"
                   type="number"
                   min={0}
                   max={1}
@@ -724,33 +855,39 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
                   }
                 />
               </div>
+              <div className="memory-field flex min-w-0 flex-col gap-1">
+                <label
+                  className={cn('memory-label', fieldLabelClass)}
+                  htmlFor={`${baseId}-form-tags`}
+                >
+                  标签（逗号分隔）
+                </label>
+                <Input
+                  id={`${baseId}-form-tags`}
+                  size="sm"
+                  className="memory-input text-ui-sm"
+                  value={form.tags}
+                  placeholder="如 rust, ui"
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      tags: event.target.value,
+                    }))
+                  }
+                />
+              </div>
             </div>
 
-            <div className="memory-field">
-              <label className="memory-label" htmlFor={`${baseId}-form-tags`}>
-                标签（逗号分隔）
-              </label>
-              <input
-                id={`${baseId}-form-tags`}
-                className="memory-input"
-                value={form.tags}
-                placeholder="如 rust, ui"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    tags: event.target.value,
-                  }))
-                }
-              />
-            </div>
-
-            <div className="memory-field">
-              <label className="memory-label" htmlFor={`${baseId}-form-content`}>
+            <div className="memory-field flex min-w-0 flex-col gap-1">
+              <label
+                className={cn('memory-label', fieldLabelClass)}
+                htmlFor={`${baseId}-form-content`}
+              >
                 内容
               </label>
-              <textarea
+              <Textarea
                 id={`${baseId}-form-content`}
-                className="memory-textarea"
+                className="memory-textarea min-h-20 resize-y text-ui-sm"
                 rows={4}
                 value={form.content}
                 placeholder="写清可复用的事实、约定或决策；不要包含密钥。"
@@ -764,15 +901,16 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
             </div>
 
             {formError !== null && (
-              <div className="memory-error" role="alert">
+              <div className={cn('memory-error', errorBoxClass)} role="alert">
                 {formError}
               </div>
             )}
 
-            <div className="memory-record-actions">
-              <button
+            <div className="memory-record-actions flex flex-wrap items-center gap-1.5">
+              <Button
                 type="submit"
-                className="memory-primary"
+                size="sm"
+                className="memory-primary h-6 px-2.5 text-ui-xs"
                 disabled={formBusy}
               >
                 {formBusy
@@ -780,38 +918,44 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
                   : form.editingId === null
                     ? '保存记忆'
                     : '保存新版本'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="memory-secondary"
+                variant="outline"
+                size="sm"
+                className="memory-secondary h-6 px-2.5 text-ui-xs"
                 onClick={() => {
                   setFormOpen(false)
                   setFormError(null)
                 }}
               >
                 取消
-              </button>
+              </Button>
             </div>
           </form>
         )}
 
-        {recordsLoading && <p className="memory-hint">正在加载记忆…</p>}
+        {recordsLoading && (
+          <p className={cn('memory-hint', hintClass)}>正在加载记忆…</p>
+        )}
         {recordsError !== null && (
-          <div className="memory-error" role="alert">
+          <div className={cn('memory-error', errorAlertClass)} role="alert">
             <span>记忆加载失败：{recordsError}</span>
-            <button
+            <Button
               type="button"
-              className="memory-link-button"
+              variant="outline"
+              size="xs"
+              className="memory-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={retryRecords}
             >
               重试
-            </button>
+            </Button>
           </div>
         )}
         {!recordsLoading &&
           recordsError === null &&
           visibleRecords.length === 0 && (
-            <p className="memory-hint">
+            <p className={cn('memory-hint', hintClass)}>
               {records.length === 0
                 ? '暂无活跃记忆；对话中抽取的候选会先进入审核区。'
                 : '没有符合筛选条件的记忆。'}
@@ -821,12 +965,12 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
         {groups.map((group) => (
           <div
             key={group.scope}
-            className="memory-group"
+            className="memory-group flex min-w-0 flex-col gap-1.5"
             aria-label={`${MEMORY_SCOPE_LABELS[group.scope]}作用域记忆`}
           >
-            <h4 className="memory-group-title">
+            <h4 className="memory-group-title flex items-center gap-1.5 text-ui-xs font-semibold tracking-wide text-foreground-subtle">
               {MEMORY_SCOPE_LABELS[group.scope]}
-              <span className="memory-group-count">
+              <span className="memory-group-count inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface px-1.5 text-ui-2xs font-medium tabular-nums text-foreground-subtle">
                 {group.entries.reduce(
                   (total, entry) => total + entry.records.length,
                   0,
@@ -835,18 +979,29 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
             </h4>
 
             {group.entries.map((entry) => (
-              <div key={`${group.scope}:${entry.key}`} className="memory-subgroup">
-                <div className="memory-subgroup-head">
+              <div
+                key={`${group.scope}:${entry.key}`}
+                className="memory-subgroup flex min-w-0 flex-col gap-1.5"
+              >
+                <div className="memory-subgroup-head flex min-w-0 items-center justify-between gap-2">
                   {entry.scopeKey !== null ? (
-                    <code className="memory-scope-key">
+                    <code
+                      className={cn(
+                        'memory-scope-key min-w-0 truncate font-mono text-ui-2xs text-foreground-subtle',
+                      )}
+                    >
                       scope key: {entry.scopeKey}
                     </code>
                   ) : (
-                    <span className="memory-hint">无 scope key</span>
+                    <span className={cn('memory-hint', hintClass)}>
+                      无 scope key
+                    </span>
                   )}
-                  <button
+                  <Button
                     type="button"
-                    className="memory-link-button memory-danger"
+                    variant="ghost"
+                    size="xs"
+                    className="memory-link-button memory-danger h-5 shrink-0 gap-1 px-1.5 text-ui-2xs text-destructive hover:bg-destructive-surface hover:text-destructive"
                     onClick={() =>
                       setForgetScopeTarget({
                         scope: group.scope,
@@ -854,130 +1009,179 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
                       })
                     }
                   >
+                    <Trash2 className="size-3" aria-hidden="true" />
                     遗忘此作用域
-                  </button>
+                  </Button>
                 </div>
 
                 {forgetScopeTarget !== null &&
                   forgetScopeTarget.scope === group.scope &&
                   forgetScopeTarget.scopeKey === entry.scopeKey && (
                     <div
-                      className="memory-confirm"
+                      className={cn(
+                        'memory-confirm flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive-surface p-2.5',
+                        'text-destructive-surface-foreground',
+                      )}
                       role="alertdialog"
                       aria-label="确认级联遗忘"
                     >
-                      <p>
+                      <p className="m-0 text-ui-xs leading-5">
                         确认遗忘 {MEMORY_SCOPE_LABELS[group.scope]} 作用域
                         {entry.scopeKey !== null
                           ? `（${entry.scopeKey}）`
                           : ''}
                         下的全部活跃记忆？该操作为级联软删除。
                       </p>
-                      <div className="memory-record-actions">
-                        <button
+                      <div className="memory-record-actions flex flex-wrap items-center gap-1.5">
+                        <Button
                           type="button"
-                          className="memory-danger-button"
+                          variant="destructive"
+                          size="sm"
+                          className="memory-danger-button h-6 px-2.5 text-ui-xs"
                           disabled={forgetBusy}
                           onClick={() => void confirmForgetScope()}
                         >
                           {forgetBusy ? '处理中…' : '确认级联遗忘'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
-                          className="memory-secondary"
+                          variant="outline"
+                          size="sm"
+                          className="memory-secondary h-6 px-2.5 text-ui-xs"
                           disabled={forgetBusy}
                           onClick={() => setForgetScopeTarget(null)}
                         >
                           取消
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
 
-                <ul className="memory-record-list">
+                <ul className="memory-record-list flex min-w-0 flex-col gap-1.5">
                   {entry.records.map((record) => (
                     <li
                       key={record.memoryId}
-                      className="memory-record"
+                      className="memory-record flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-surface p-2.5"
                       aria-label={`记忆 ${record.memoryId}`}
                     >
-                      <div className="memory-record-head">
-                        <span className="memory-chip">
+                      <div className="memory-record-head flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'memory-chip',
+                            chipBaseClass,
+                            neutralChipClass,
+                          )}
+                        >
                           {MEMORY_KIND_LABELS[record.kind]}
                         </span>
-                        <span className="memory-chip">
+                        <span
+                          className={cn(
+                            'memory-chip',
+                            chipBaseClass,
+                            neutralChipClass,
+                          )}
+                        >
                           {MEMORY_DURABILITY_LABELS[record.durability]}
                         </span>
-                        <span className="memory-importance">
+                        <span className="memory-importance ml-auto text-ui-2xs text-foreground-subtle">
                           重要度 {record.importance.toFixed(2)}
                         </span>
                       </div>
 
-                      <p className="memory-content">{record.content}</p>
+                      <p className="memory-content m-0 text-ui-sm leading-5 break-words whitespace-pre-wrap text-foreground">
+                        {record.content}
+                      </p>
 
                       {record.tags.length > 0 && (
-                        <div className="memory-tags">
+                        <div className="memory-tags flex flex-wrap gap-1">
                           {record.tags.map((tag) => (
-                            <span key={tag} className="memory-tag">
+                            <span
+                              key={tag}
+                              className={cn(
+                                'memory-tag',
+                                chipBaseClass,
+                                neutralChipClass,
+                                'font-mono',
+                              )}
+                            >
                               {tag}
                             </span>
                           ))}
                         </div>
                       )}
 
-                      <div className="memory-meta">
-                        <span className="memory-citation">
+                      <div className="memory-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ui-2xs text-foreground-subtle">
+                        <span className="memory-citation font-mono">
                           [memory:<code>{record.memoryId}</code>]
                         </span>
                         <span>
                           来源：{record.source.sessionId ?? '—'}
                         </span>
-                        <span>{formatTimestamp(record.createdAt)}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock
+                            className="size-3 text-foreground-subtlest"
+                            aria-hidden="true"
+                          />
+                          {formatTimestamp(record.createdAt)}
+                        </span>
                       </div>
 
-                      <div className="memory-record-actions">
-                        <button
+                      <div className="memory-record-actions flex flex-wrap items-center gap-1.5">
+                        <Button
                           type="button"
-                          className="memory-secondary"
+                          variant="outline"
+                          size="sm"
+                          className="memory-secondary h-6 gap-1 px-2.5 text-ui-xs"
                           onClick={() => openEdit(record)}
                         >
+                          <Pencil className="size-3" aria-hidden="true" />
                           编辑
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
-                          className="memory-secondary memory-danger"
+                          variant="ghost"
+                          size="sm"
+                          className="memory-secondary memory-danger h-6 gap-1 px-2.5 text-ui-xs text-destructive hover:bg-destructive-surface hover:text-destructive"
                           onClick={() => setForgetId(record.memoryId)}
                         >
+                          <Trash2 className="size-3" aria-hidden="true" />
                           遗忘
-                        </button>
+                        </Button>
                       </div>
 
                       {forgetId === record.memoryId && (
                         <div
-                          className="memory-confirm"
+                          className={cn(
+                            'memory-confirm flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive-surface p-2.5',
+                            'text-destructive-surface-foreground',
+                          )}
                           role="alertdialog"
                           aria-label="确认遗忘记忆"
                         >
-                          <p>
+                          <p className="m-0 text-ui-xs leading-5">
                             确认遗忘这条记忆？遗忘为软删除，之后不再参与召回。
                           </p>
-                          <div className="memory-record-actions">
-                            <button
+                          <div className="memory-record-actions flex flex-wrap items-center gap-1.5">
+                            <Button
                               type="button"
-                              className="memory-danger-button"
+                              variant="destructive"
+                              size="sm"
+                              className="memory-danger-button h-6 px-2.5 text-ui-xs"
                               disabled={forgetBusy}
                               onClick={() => void confirmForget()}
                             >
                               {forgetBusy ? '处理中…' : '确认遗忘'}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
-                              className="memory-secondary"
+                              variant="outline"
+                              size="sm"
+                              className="memory-secondary h-6 px-2.5 text-ui-xs"
                               disabled={forgetBusy}
                               onClick={() => setForgetId(null)}
                             >
                               取消
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       )}
@@ -990,30 +1194,48 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
         ))}
       </section>
 
-      <section className="memory-section" aria-labelledby={`${baseId}-recall`}>
-        <h3 id={`${baseId}-recall`} className="memory-section-title">
+      <section
+        className={cn('memory-section', sectionCardClass)}
+        aria-labelledby={`${baseId}-recall`}
+      >
+        <h3
+          id={`${baseId}-recall`}
+          className={cn('memory-section-title', sectionTitleClass)}
+        >
+          <Search
+            className="size-3.5 text-foreground-subtle"
+            aria-hidden="true"
+          />
           召回预览
         </h3>
-        <div className="memory-filters">
-          <div className="memory-field">
-            <label className="memory-label" htmlFor={`${baseId}-recall-query`}>
+        <div className="memory-filters grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-2">
+          <div className="memory-field flex min-w-0 flex-col gap-1">
+            <label
+              className={cn('memory-label', fieldLabelClass)}
+              htmlFor={`${baseId}-recall-query`}
+            >
               召回查询
             </label>
-            <input
+            <Input
               id={`${baseId}-recall-query`}
-              className="memory-input"
+              size="sm"
+              className="memory-input text-ui-sm"
               value={recallQuery}
               placeholder="输入查询，预览会命中的记忆"
               onChange={(event) => setRecallQuery(event.target.value)}
             />
           </div>
-          <div className="memory-field memory-field-narrow">
-            <label className="memory-label" htmlFor={`${baseId}-recall-topk`}>
+          <div className="memory-field memory-field-narrow flex min-w-0 flex-col gap-1">
+            <label
+              className={cn('memory-label', fieldLabelClass)}
+              htmlFor={`${baseId}-recall-topk`}
+            >
               召回 top-k
             </label>
-            <input
+            <Input
               id={`${baseId}-recall-topk`}
-              className="memory-input"
+              size="sm"
+              className="memory-input text-ui-sm"
               type="number"
               min={1}
               max={MEMORY_TOP_K_MAX}
@@ -1022,51 +1244,64 @@ export function MemoryPanel({ sessionId, api }: MemoryPanelProps) {
             />
           </div>
         </div>
-        <div className="memory-record-actions">
-          <button
+        <div className="memory-record-actions flex flex-wrap items-center gap-1.5">
+          <Button
             type="button"
-            className="memory-primary"
+            size="sm"
+            className="memory-primary h-6 gap-1 px-2.5 text-ui-xs"
             disabled={recallLoading}
             onClick={() => void runRecall()}
           >
+            <Search className="size-3" aria-hidden="true" />
             {recallLoading ? '召回中…' : '预览召回'}
-          </button>
+          </Button>
         </div>
 
         {recallError !== null && (
-          <div className="memory-error" role="alert">
+          <div className={cn('memory-error', errorAlertClass)} role="alert">
             <span>{recallError}</span>
-            <button
+            <Button
               type="button"
-              className="memory-link-button"
+              variant="outline"
+              size="xs"
+              className="memory-link-button h-5 shrink-0 px-1.5 text-ui-2xs"
               onClick={() => void runRecall()}
             >
               重试
-            </button>
+            </Button>
           </div>
         )}
 
         {recallResults !== null && recallResults.length === 0 && (
-          <p className="memory-hint">没有命中的记忆。</p>
+          <p className={cn('memory-hint', hintClass)}>没有命中的记忆。</p>
         )}
         {recallResults !== null && recallResults.length > 0 && (
-          <ul className="memory-recall-list">
+          <ul className="memory-recall-list flex min-w-0 flex-col gap-1.5">
             {recallResults.map((item, index) => (
               <li
                 key={`${item.record.memoryId}-${index}`}
-                className="memory-recall-item"
+                className="memory-recall-item flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-surface p-2.5"
               >
-                <div className="memory-recall-head">
-                  <span className="memory-score">
+                <div className="memory-recall-head flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className={cn(
+                      'memory-score',
+                      chipBaseClass,
+                      infoChipClass,
+                      'font-mono',
+                    )}
+                  >
                     得分 {item.score.toFixed(3)}
                   </span>
-                  <span className="memory-citation">
+                  <span className="memory-citation font-mono text-ui-2xs text-foreground-subtle">
                     [memory:<code>{item.record.memoryId}</code>]
                   </span>
                 </div>
-                <p className="memory-content">{item.record.content}</p>
+                <p className="memory-content m-0 text-ui-sm leading-5 break-words whitespace-pre-wrap text-foreground">
+                  {item.record.content}
+                </p>
                 {item.matchedTerms.length > 0 && (
-                  <p className="memory-hint">
+                  <p className={cn('memory-hint', hintClass)}>
                     命中：{item.matchedTerms.join('、')}
                   </p>
                 )}

@@ -1,4 +1,7 @@
 import { useId, useState } from 'react'
+import { CircleAlert } from 'lucide-react'
+import { Alert } from '../components/ui/alert'
+import { cn } from '../components/lib/utils'
 import { formatError } from '../lib/transport'
 import type { ApprovalDecisionIntent } from '../lib/approvalIntent'
 import { ApprovalCard } from './ApprovalCard'
@@ -63,21 +66,29 @@ export function ApprovalInbox({
 
   return (
     <section
-      className={`approval-inbox ${className ?? ''}`.trim()}
+      className={cn('approval-inbox flex min-w-0 flex-col gap-2', className)}
       aria-labelledby={titleId}
     >
-      <div className="approval-inbox-head">
-        <h2 id={titleId}>{title}</h2>
-        <span className="count-badge">{items.length}</span>
+      <div className="approval-inbox-head flex items-center justify-between gap-2">
+        <h2 id={titleId} className="text-ui-sm font-medium text-foreground-subtle">
+          {title}
+        </h2>
+        <span className="count-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-tag px-1.5 text-ui-xs font-medium tabular-nums text-foreground-subtle">
+          {items.length}
+        </span>
       </div>
       {items.map((item) => {
         const id = item.model.correlationId
         return (
-          <div key={id} className="approval-inbox-item">
+          <div
+            key={id}
+            className="approval-inbox-item flex min-w-0 flex-col gap-1.5"
+          >
             {errors[id] && (
-              <div className="banner banner-error" role="alert">
-                {errors[id]}
-              </div>
+              <Alert className="approval-inbox-error border-destructive/40 bg-destructive-surface px-2.5 py-2 text-destructive-surface-foreground">
+                <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+                <span>{errors[id]}</span>
+              </Alert>
             )}
             <ApprovalCard
               model={item.model}
