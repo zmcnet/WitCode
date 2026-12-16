@@ -52,7 +52,7 @@ export interface CreateWitCodeAccessorOptions {
   agentService?: IServiceAccessor["zcodeAgentService"];
 }
 
-export interface WitCodeAccessorHandle {
+interface WitCodeAccessorHandle {
   services: IServiceAccessor;
   dispose(): void;
   getWorkspacePath(): string;

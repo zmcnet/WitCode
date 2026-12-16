@@ -43,15 +43,3 @@ export function writeJsonStorage(
     // 存储空间不足或被禁用时忽略，仅影响 ZCode 界面偏好持久化
   }
 }
-
-export function removeStorageItem(
-  storage: StorageLike | null,
-  key: string,
-): void {
-  if (!storage) return;
-  try {
-    storage.removeItem?.(key);
-  } catch {
-    // ignore
-  }
-}

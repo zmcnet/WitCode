@@ -9,7 +9,11 @@ import {
 } from "@zcode/shared";
 import type { BroadcastMessage, IBroadcastService, ISettingService } from "@zcode/services";
 import { readNavigatorLanguage, readSafeLocalStorage, writeSafeLocalStorage } from "@/lib/browserEnvironment.js";
-import { LOCALE_MESSAGES as MESSAGES } from "./localeMessages.js";
+import {
+  getLocaleMessages,
+  isLocaleMessagesLoaded,
+  loadLocaleMessages,
+} from "./localeMessages.js";
 
 /** 简易 intl 工具：根据 id 查找翻译，支持 {key} 占位符替换 */
 export interface IntlInstance {
@@ -91,9 +95,7 @@ export function shouldApplyLocaleBroadcastMessage(
   return true;
 }
 
-function createIntl(locale: Locale): IntlInstance {
-  // noUncheckedIndexedAccess：用 ?? 回退到默认语言的翻译
-  const messages = MESSAGES[locale] ?? MESSAGES[DEFAULT_LOCALE]!;
+function createIntl(messages: Record<string, string>): IntlInstance {
   return {
     formatMessage({ id }, values) {
       let msg = messages[id] ?? id;
@@ -383,7 +385,37 @@ export function ZCodeIntlProvider({
     [setLocalePreference],
   );
 
-  const intl = useMemo(() => createIntl(locale), [locale]);
+  // 非中/英语言包动态加载：未就绪时继续使用上一份可用 messages（首次启动回退默认语言），
+  // 加载完成后触发一次重渲染切换到新语言，避免切换瞬间出现空白或 key 闪烁。
+  const [, setLocaleMessagesVersion] = useState(0);
+  const messagesLoaded = isLocaleMessagesLoaded(locale);
+  const lastMessagesLocaleRef = useRef<Locale | null>(null);
+  const messagesLocale: Locale = messagesLoaded
+    ? locale
+    : (lastMessagesLocaleRef.current ?? DEFAULT_LOCALE);
+
+  useEffect(() => {
+    if (messagesLoaded) {
+      lastMessagesLocaleRef.current = locale;
+      return;
+    }
+    let cancelled = false;
+    void loadLocaleMessages(locale)
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) {
+          setLocaleMessagesVersion((version) => version + 1);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, messagesLoaded]);
+
+  const intl = useMemo(() => {
+    const messages = getLocaleMessages(messagesLocale) ?? getLocaleMessages(DEFAULT_LOCALE)!;
+    return createIntl(messages);
+  }, [messagesLocale]);
 
   const value = useMemo<IntlContextValue>(
     () => ({ intl, locale, localePreference, localeResolved, setLocale, setLocalePreference }),

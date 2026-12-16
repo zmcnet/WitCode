@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { RefObject } from "react";
 import type { PanelImperativeHandle } from "react-resizable-panels";
 import type { IServiceAccessor } from "@zcode/services";
-import { Terminal } from "@/Terminal.js";
+import { Terminal } from "@/app-shell/lazyModules.js";
 import { ScopedErrorBoundary } from "@/ErrorBoundary.js";
 import { cn } from "@/components/lib/utils.js";
 import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable.js";

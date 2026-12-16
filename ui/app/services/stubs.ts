@@ -1,4 +1,4 @@
-import { emptyEvent, type Disposable } from "../shared/events.js";
+import { emptyEvent } from "../shared/events.js";
 
 /**
  * 为未实现的服务成员提供一致的降级语义：
@@ -43,8 +43,4 @@ export function looseHandlers<T extends object>(
   handlers: Record<string, unknown>,
 ): Partial<T> {
   return handlers as Partial<T>;
-}
-
-export function noopDisposable(): Disposable {
-  return { dispose() {} };
 }

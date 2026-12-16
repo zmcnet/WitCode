@@ -10,7 +10,7 @@ import {
  * 仅当 settings.workspace_root 指向一个真实存在的目录时才回退采用它；
  * 避免旧的无效路径让启动流程卡死或打开不存在的目录。
  */
-export async function resolveWorkspaceFromSettings(
+async function resolveWorkspaceFromSettings(
   invoke: InvokeFn,
 ): Promise<string | undefined> {
   try {

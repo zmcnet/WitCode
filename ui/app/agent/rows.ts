@@ -23,7 +23,7 @@ import {
 
 export type ProjectionStatus = "idle" | "running" | "closed";
 
-export interface ProjectionToolCall {
+interface ProjectionToolCall {
   callId: string;
   name: string;
   args: unknown;
@@ -44,7 +44,7 @@ export interface ProjectionState {
   lastSeq: number;
 }
 
-export interface ProjectionSnapshotData {
+interface ProjectionSnapshotData {
   gen: number;
   rev: number;
   state: ProjectionState;
@@ -128,13 +128,13 @@ export function countNonUserMessages(state: ProjectionState | null): number {
   return count;
 }
 
-export type MappedConversationRow =
+type MappedConversationRow =
   | TurnHeaderRow
   | UserInputRow
   | AssistantTextRow
   | ToolCallRow;
 
-export interface ProjectionRowsOptions {
+interface ProjectionRowsOptions {
   /** Milliseconds of the first row; later rows advance deterministically by 1ms. */
   timestampBase?: number;
   /** Projection message id → accepted commandId for `sourceCommandId` binding. */
@@ -310,8 +310,8 @@ export function mapProjectionToRows(
   return rows;
 }
 
-export const TAIL_TEXT_ROW_ID_BASE = 1_000_000;
-export const TAIL_TOOL_ROW_ID_BASE = 2_000_000;
+const TAIL_TEXT_ROW_ID_BASE = 1_000_000;
+const TAIL_TOOL_ROW_ID_BASE = 2_000_000;
 
 /**
  * Builds the temporary streaming rows. The assistant text row uses the high

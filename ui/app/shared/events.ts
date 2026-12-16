@@ -2,16 +2,16 @@ export interface Disposable {
   dispose(): void;
 }
 
-export type EventListener<T> = (payload: T) => void;
+type EventListener<T> = (payload: T) => void;
 
 /** 与 ZCode `Event<T>` 契约一致：订阅后同步返回 IDisposable。 */
-export type EventSubscription<T> = (listener: EventListener<T>) => Disposable;
+type EventSubscription<T> = (listener: EventListener<T>) => Disposable;
 
 export const emptyEvent = <T,>(_listener: EventListener<T>): Disposable => ({
   dispose() {},
 });
 
-export interface EventEmitter<T> {
+interface EventEmitter<T> {
   readonly event: EventSubscription<T>;
   emit(payload: T): void;
   listenerCount(): number;
@@ -61,18 +61,4 @@ export function createEventEmitter<T>(options?: {
       listeners.clear();
     },
   };
-}
-
-/** 对监听器列表逐个执行并收集异常，返回是否全部成功（供不需要订阅语义的回调字段使用）。 */
-export function notifyCallbacks<T>(
-  listeners: Iterable<(payload: T) => void>,
-  payload: T,
-): void {
-  for (const listener of [...listeners]) {
-    try {
-      listener(payload);
-    } catch (error) {
-      console.error("[witcode] callback failed", error);
-    }
-  }
 }

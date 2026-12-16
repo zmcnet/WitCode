@@ -5,7 +5,7 @@ import {
   type CreateWitCodeAccessorOptions,
 } from "./accessor.js";
 
-export interface CreateWitCodeServicesOptions
+interface CreateWitCodeServicesOptions
   extends Omit<CreateWitCodeAccessorOptions, "createAgentService"> {
   createAgentService?: CreateWitCodeAccessorOptions["createAgentService"];
 }

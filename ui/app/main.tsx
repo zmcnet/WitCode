@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { AppErrorBoundary, Root, ZCodeIntlProvider } from "@/index.js";
+import { AppErrorBoundary } from "@/ErrorBoundary.js";
+import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
+import { Root } from "@/Root.js";
 import "@/styles.css";
 import { createWitCodePlatform } from "./platform.js";
 import { getWitCodeServices } from "./services/index.js";

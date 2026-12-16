@@ -37,10 +37,10 @@ import {
 } from "./util.js";
 
 export const V4_LOG_EPOCH = "witcode-1";
-export const DEFAULT_SESSION_TITLE = "新会话";
-export const SESSION_TITLE_MAX_CHARS = 60;
+const DEFAULT_SESSION_TITLE = "新会话";
+const SESSION_TITLE_MAX_CHARS = 60;
 /** Mirrors `REASONING_LEVEL_DISABLED` in `ui/app/services/mapping.ts` without a cross-layer import. */
-export const REASONING_LEVEL_DISABLED = "disabled";
+const REASONING_LEVEL_DISABLED = "disabled";
 
 /** Normalizes an absent/blank reasoning level to WitCode's default `"disabled"` level. */
 export function normalizeThought(value: string | undefined | null): string {
@@ -71,14 +71,7 @@ export function buildHelloMessage(
   };
 }
 
-/** Correlates the clientHello to the connection id we published in hello. */
-export function acknowledgeClientHello(): void {
-  // WitCode's host boundary is in-process; there is no remote runtime to arm.
-  // Accepting the clientHello is intentionally a no-op after schema validation
-  // happens on the UI transport side.
-}
-
-export function deriveSessionMeta(
+function deriveSessionMeta(
   state: ProjectionState,
   titleOverride?: string | null,
 ): { title: string; titleSource: "default" | "custom" } {
@@ -107,7 +100,7 @@ function denied(reasonCode: string): { allowed: false; reasonCode: string } {
   return { allowed: false, reasonCode };
 }
 
-export interface BuildConversationSnapshotParams {
+interface BuildConversationSnapshotParams {
   sessionId: string;
   state: ProjectionState;
   seq: number;
@@ -236,7 +229,7 @@ export function buildConversationSnapshot(
   };
 }
 
-export interface ConversationWireFrameParams {
+interface ConversationWireFrameParams {
   sessionId: string;
   subscriptionId: string;
   deliveryKind: TopicFrameDeliveryKind;
@@ -304,7 +297,7 @@ export function normalizeSessionList(raw: unknown): RustSessionSummary[] | null 
   return sessions;
 }
 
-export function normalizeWorkspacePathKey(path: string): string {
+function normalizeWorkspacePathKey(path: string): string {
   const normalized = path.trim().replace(/\\/gu, "/").replace(/\/+$/u, "");
   return /^[A-Za-z]:\//u.test(normalized) ? normalized.toLowerCase() : normalized;
 }
@@ -316,12 +309,12 @@ export function isSameWorkspacePath(left: string, right: string): boolean {
   return a === b;
 }
 
-export interface SessionIndexOverride {
+interface SessionIndexOverride {
   titleOverride?: string | null;
   pendingApprovals?: readonly PendingApprovalRecord[];
 }
 
-export interface BuildSessionsIndexSnapshotParams {
+interface BuildSessionsIndexSnapshotParams {
   workspaceId: string;
   workspacePath: string;
   entries: readonly RustSessionSummary[];
@@ -392,7 +385,7 @@ export function buildSessionsIndexSnapshot(
   };
 }
 
-export interface SessionsIndexWireFrameParams {
+interface SessionsIndexWireFrameParams {
   workspaceId: string;
   subscriptionId: string;
   deliveryKind: TopicFrameDeliveryKind;

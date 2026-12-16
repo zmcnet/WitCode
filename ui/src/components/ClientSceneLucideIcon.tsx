@@ -1,14 +1,25 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon, LucideProps } from "lucide-react";
-import { dynamicIconImports, type IconName } from "lucide-react/dynamic.mjs";
+import type { IconName } from "lucide-react/dynamic.mjs";
+
+type DynamicIconImports = typeof import("lucide-react/dynamic.mjs").dynamicIconImports;
 
 interface ClientSceneLucideIconProps extends Omit<LucideProps, "children"> {
   fallback: ReactNode;
   name?: string;
 }
 
-function isLucideIconName(name: string): name is IconName {
-  return Object.prototype.hasOwnProperty.call(dynamicIconImports, name);
+/**
+ * dynamicIconImports 汇总了全部 Lucide 图标的加载器（约 380KB），仅在真正需要解析
+ * Client Scene 下发的图标名称时才按需加载；未知名称仍通过 map 的 key 校验回退。
+ */
+let dynamicIconImportsPromise: Promise<DynamicIconImports> | null = null;
+
+function loadDynamicIconImports(): Promise<DynamicIconImports> {
+  dynamicIconImportsPromise ??= import("lucide-react/dynamic.mjs").then(
+    (module) => module.dynamicIconImports,
+  );
+  return dynamicIconImportsPromise;
 }
 
 /** 按 Client Scenes 下发的 Lucide canonical 名称加载图标，未知名称保留调用方语义回退。 */
@@ -25,13 +36,27 @@ export function ClientSceneLucideIcon({
 
   useEffect(() => {
     let cancelled = false;
-    if (!normalizedName || !isLucideIconName(normalizedName)) return undefined;
+    if (!normalizedName) return undefined;
 
-    void dynamicIconImports[normalizedName]()
-      .then((iconModule) => {
-        if (!cancelled) {
-          setResolved({ Icon: iconModule.default, name: normalizedName });
+    void loadDynamicIconImports()
+      .then((imports) => {
+        if (cancelled || !Object.prototype.hasOwnProperty.call(imports, normalizedName)) {
+          return undefined;
         }
+        const loadIcon = imports[normalizedName as IconName];
+        if (!loadIcon) return undefined;
+        return loadIcon()
+          .then((iconModule) => {
+            if (!cancelled) {
+              setResolved({
+                Icon: iconModule.default as LucideIcon,
+                name: normalizedName as IconName,
+              });
+            }
+          })
+          .catch(() => {
+            if (!cancelled) setResolved(null);
+          });
       })
       .catch(() => {
         if (!cancelled) setResolved(null);

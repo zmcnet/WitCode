@@ -86,6 +86,19 @@
    `ui/src/SettingsPage.tsx`、`ui/src/settings-search/settingsSearchIndex.ts`：
    新增 `witcode` 设置分区（基础设置组）及渲染分支；`ui/src/i18n/locales/zh-CN.ts`、
    `en-US.ts` 增加对应文案 key。
-3. 启动性能优化产生的懒加载/入口调整（见构建记录）。
+3. 启动性能优化（最小懒加载接入）：
+   - `ui/src/root/lazyRootModules.ts`（新增）：`SettingsPage`、`SSHDialog` 懒加载；`Root.tsx`、
+     `root/WorkspaceSettingsLayer.tsx` 改为从该模块导入。
+   - `ui/src/app-shell/{lazyPane.tsx,PaneLoadingFallback.tsx,lazyModules.ts}`（新增）：
+     非首屏重型面板统一 `React.lazy + 局部 Suspense`（Terminal、PreviewPane/FileManager、
+     GitPane、ModelTrajectoryPane、DeveloperToolsPane、Treemapping/Whiteboard、工作流侧栏、
+     AutomationsSection、PluginStorePage 等）；`AnimatedTerminalPanel.tsx`、
+     `AnimatedSidePanePanel.tsx`、`WorkspaceShellLayout.tsx` 仅替换导入与常量来源。
+   - `ui/src/i18n/localeMessages.ts`、`IntlProvider.tsx`：zh-CN/en-US 同步首屏，ja-JP/ru-RU/
+     ko-KR 动态加载并按 locale 缓存，切换时保留旧文案直到新语言就绪。
+   - `ui/src/components/ClientSceneLucideIcon.tsx`：`lucide-react/dynamic` 的图标表按需加载。
+   - `ui/vite/pdfJsCMapsPlugin.ts`：仅 build 模式执行 `emitFile`，dev/serve 不再刷警告。
+   - 入口构建：主 chunk 12,952.81 kB（gzip 3,495.79 kB）→ 9,262.10 kB（gzip 2,674.41 kB），
+     raw -28.5%、gzip -23.5%；拆出语言包、SettingsPage、Terminal、各侧栏面板等独立 chunk。
 
 `ui/vendor/zcode/**` 保持只读，不修改。

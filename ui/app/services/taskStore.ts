@@ -43,7 +43,7 @@ export interface WindowEventTargetLike {
   removeEventListener(type: string, listener: (...args: any[]) => void): void;
 }
 
-export interface TaskStoreDeps {
+interface TaskStoreDeps {
   invoke: InvokeFn;
   settingsStore: SettingsStore;
   now: () => number;
@@ -56,7 +56,7 @@ export interface TaskStoreDeps {
   ensureWorkspacePath: () => Promise<string>;
 }
 
-export interface TaskStore {
+interface TaskStore {
   readonly zcodeTaskService: TaskService;
   refreshSessions(options?: { force?: boolean }): Promise<RustSessionSummary[]>;
   readProjectTree(params?: {

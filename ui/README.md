@@ -55,5 +55,7 @@ Tauri dev 下 WebView2 可加 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-de
 - 任务重命名/置顶/归档等本地操作目前是适配层内存覆盖，重启后回到 Rust 会话标题。
 - 运行中再次发送由 Rust 拒绝（无队列语义），UI 会显示错误；模型切换/压缩等命令返回
   rejected，不伪装成功。
-- 非首屏页面（设置、预览、终端等）正在做懒加载优化，详见构建输出。
+- 非首屏页面（设置、预览、终端、Git/模型轨迹等侧栏与语言包）已按需懒加载；主入口经优化后约
+  9.26 MB raw / 2.67 MB gzip（优化前 12.95 MB / 3.50 MB），聊天核心（SessionPane、Markdown、
+  katex/mermaid）仍随主包加载。
 - `ui/scripts/typecheck.mjs` 白名单保留了 4 个 ZCode 上游既有类型错误。

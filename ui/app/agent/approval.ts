@@ -13,33 +13,33 @@ import {
   truncateText,
 } from "./util.js";
 
-export type ApprovalKind = "command" | "edit" | "delete" | "mcp";
+type ApprovalKind = "command" | "edit" | "delete" | "mcp";
 
-export interface ApprovalCommand {
+interface ApprovalCommand {
   argv: string[];
   cwd: string;
   [key: string]: unknown;
 }
 
-export interface ApprovalEdit {
+interface ApprovalEdit {
   path: string;
   diff: string;
   [key: string]: unknown;
 }
 
-export interface ApprovalDelete {
+interface ApprovalDelete {
   paths: string[];
   [key: string]: unknown;
 }
 
-export interface ApprovalMcp {
+interface ApprovalMcp {
   server_id: string;
   tool_name: string;
   args: unknown;
   [key: string]: unknown;
 }
 
-export interface ApprovalRequestPayload {
+interface ApprovalRequestPayload {
   sessionId: string;
   itemId: string;
   correlationId: string;
@@ -221,7 +221,7 @@ function describeMcpArgs(args: unknown): string {
   return truncateText(safeJsonStringify(args), 160);
 }
 
-export function describeApprovalDetail(payload: ApprovalRequestPayload): string {
+function describeApprovalDetail(payload: ApprovalRequestPayload): string {
   switch (payload.kind) {
     case "command":
       return payload.command ? describeCommand(payload.command) : "";
@@ -239,7 +239,7 @@ export function describeApprovalDetail(payload: ApprovalRequestPayload): string 
   }
 }
 
-export function summarizeApproval(payload: ApprovalRequestPayload): string {
+function summarizeApproval(payload: ApprovalRequestPayload): string {
   const title = payload.title.trim() || defaultTitleForKind(payload.kind);
   const detail = describeApprovalDetail(payload);
   let summary = title;
@@ -295,7 +295,7 @@ export function buildPendingApprovalRecord(
   };
 }
 
-export function toPendingInteraction(record: PendingApprovalRecord): PendingInteraction {
+function toPendingInteraction(record: PendingApprovalRecord): PendingInteraction {
   const summary = summarizeApproval(record.request);
   const detail = buildPermissionDetail(record);
   return {
@@ -367,13 +367,7 @@ export function approvalMatchesCallName(record: PendingApprovalRecord, callName:
   }
 }
 
-export interface PermissionAnswerInput {
-  optionId?: unknown;
-  freeText?: unknown;
-  content?: unknown;
-}
-
-export interface ResolvedPermissionAnswer {
+interface ResolvedPermissionAnswer {
   optionId: string;
   decision: "approve" | "approve_for_session" | "deny" | "abort";
   reason?: string;

@@ -41,7 +41,7 @@ export function createTauriInvoke(invokeImpl?: InvokeFn): InvokeFn {
 }
 
 /** 把任意抛出值归一化 Error，并附带中文可读消息。 */
-export function toError(error: unknown, fallback = "未知错误"): Error {
+function toError(error: unknown, fallback = "未知错误"): Error {
   if (error instanceof Error) {
     return error;
   }

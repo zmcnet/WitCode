@@ -20,11 +20,26 @@ import {
   type BrowserViewScreenshotSurfacePreparePayload,
   type GitChangeSourceId,
 } from "@zcode/shared";
-import { FileManagerPane } from "@/WorkspaceFileTree.js";
+import {
+  BackgroundBashOutputSidePane,
+  DeveloperToolsPane,
+  FileManagerPane,
+  GitPane,
+  ModelTrajectoryPane,
+  PluginStorePage,
+  SidePaneTerminalPane,
+  SubagentDirectorySidePane,
+  TreemappingPane,
+  WhiteboardPane,
+  WorkflowActorSessionSidePane,
+  WorkflowArtifactSidePane,
+  WorkflowRunDirectorySidePane,
+  WorkflowRunSidePane,
+  WorkflowWorkspaceSidePane,
+} from "@/app-shell/lazyModules.js";
 import type { FileManagerTarget } from "@/lib/workspaceSidePane.js";
 import { useZCodeSessionStore } from "@/store/zcodeSessionStore.js";
 import { composerScopeKey, resolveComposerScope } from "@/v4/composer/composerDraftStore.js";
-import { SidePaneTerminalPane } from "@/SidePaneTerminalPane.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
 import { WorkspaceSidePaneToggleButton } from "@/WorkspaceSidePaneToggleButton.js";
 import {
@@ -39,12 +54,6 @@ import { BrowserSitePermissionsPage } from "@/browser-use/BrowserSitePermissions
 import { findScreenshotSurfaceTabForRender } from "@/browser-use/useBrowserScreenshotSurfaceRequest.js";
 import { HumanBrowserView } from "@/browser-use/HumanBrowserView.js";
 import { ScopedErrorBoundary } from "@/ErrorBoundary.js";
-import { GitPane } from "@/GitPane.js";
-import { TreemappingPane } from "@/TreemappingPane.js";
-import { WhiteboardPane } from "@/WhiteboardPane.js";
-import { ModelTrajectoryPane } from "@/ModelTrajectoryPane.js";
-import { PluginStorePage } from "@/settings/PluginStorePage.js";
-import { DeveloperToolsPane } from "@/DeveloperToolsPane.js";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
 
@@ -56,9 +65,7 @@ import {
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs.js";
 import { SidePaneTabOverview } from "@/app-shell/SidePaneTabOverview.js";
 import { SubagentSessionSidePane } from "@/app-shell/SubagentSessionSidePane.js";
-import { SubagentDirectorySidePane } from "@/app-shell/SubagentDirectorySidePane.js";
 import { SelectionSideChatPane } from "@/app-shell/SelectionSideChatPane.js";
-import { BackgroundBashOutputSidePane } from "@/app-shell/BackgroundBashOutputSidePane.js";
 import { PlanDetailSidePane } from "@/app-shell/PlanDetailSidePane.js";
 import {
   usePluginUiPaneTarget,
@@ -73,11 +80,6 @@ import {
   ExtensionLogsPane,
   ExtensionViewPane,
 } from "@/extension-slots/index.js";
-import { WorkflowRunSidePane } from "@/app-shell/WorkflowRunSidePane.js";
-import { WorkflowRunDirectorySidePane } from "@/app-shell/WorkflowRunDirectorySidePane.js";
-import { WorkflowActorSessionSidePane } from "@/app-shell/WorkflowActorSessionSidePane.js";
-import { WorkflowWorkspaceSidePane } from "@/app-shell/WorkflowWorkspaceSidePane.js";
-import { WorkflowArtifactSidePane } from "@/app-shell/WorkflowArtifactSidePane.js";
 import {
   getSidePaneTabTitle,
   SidePaneTabDragOverlay,

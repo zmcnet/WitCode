@@ -16,20 +16,21 @@ import {
   type RustSettings,
   type RustSettingsView,
 } from "./rust.js";
+import { isRecord } from "../shared/guards.js";
 import { formatInvokeError } from "../shared/tauri.js";
 
 export const MIN_MAX_STEPS_PER_TURN = 1;
 export const MAX_MAX_STEPS_PER_TURN = 64;
-export const WITCODE_SECRET_PASSWORD_REQUIRED = "请输入主密码";
+const WITCODE_SECRET_PASSWORD_REQUIRED = "请输入主密码";
 
-export interface WitcodeRuntimeSettings {
+interface WitcodeRuntimeSettings {
   streaming_enabled: boolean;
   max_steps_per_turn: number;
   session_budget_usd: number | null;
   workspace_root: string | null;
 }
 
-export type WitcodeRuntimeSettingsPatch = Partial<WitcodeRuntimeSettings>;
+type WitcodeRuntimeSettingsPatch = Partial<WitcodeRuntimeSettings>;
 
 export interface WitcodeRuntimeSettingsForm {
   streamingEnabled: boolean;
@@ -40,13 +41,9 @@ export interface WitcodeRuntimeSettingsForm {
 
 export type WitcodeRuntimeFormErrorField = "maxSteps" | "budget" | "workspaceRoot";
 
-export type ParseWitcodeRuntimeSettingsFormResult =
+type ParseWitcodeRuntimeSettingsFormResult =
   | { ok: true; settings: WitcodeRuntimeSettings }
   | { ok: false; field: WitcodeRuntimeFormErrorField; message: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function requireInternals(services: IServiceAccessor): WitCodeAccessorInternals {
   const internals = getWitCodeAccessorInternals(services);

@@ -29,9 +29,15 @@ export async function listPdfJsCMapAssets(): Promise<PdfJsCMapAsset[]> {
 }
 
 export function pdfJsCMapsPlugin(): Plugin {
+  let isBuild = false;
   return {
     name: "zcode:pdfjs-cmaps",
+    configResolved(config) {
+      isBuild = config.command === "build";
+    },
     async buildStart() {
+      // dev/serve 模式下 emitFile 不受支持（只会刷 warning），CMap 由 configureServer 提供。
+      if (!isBuild) return;
       for (const asset of await listPdfJsCMapAssets()) {
         this.emitFile({
           type: "asset",

@@ -81,7 +81,7 @@ export interface CreateWitCodeAgentServiceOptions {
   bridge?: AgentBridge;
 }
 
-export interface AgentWorkspaceTarget {
+interface AgentWorkspaceTarget {
   workspacePath?: string;
   workspaceIdentity?: string;
 }

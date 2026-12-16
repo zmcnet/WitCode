@@ -42,13 +42,13 @@ type ModelSelectionService = IServiceAccessor["modelSelectionService"];
 type OverlayMetadata = Parameters<ProviderSettingsService["savePersonalProviderOverlay"]>[2];
 type CreateProviderInput = Parameters<ProviderSettingsService["createPersonalProvider"]>[0];
 
-export interface ProviderRegistryDeps {
+interface ProviderRegistryDeps {
   invoke: InvokeFn;
   settingsStore: SettingsStore;
   randomId: () => string;
 }
 
-export interface ProviderRegistry {
+interface ProviderRegistry {
   readonly providerSettingsService: ProviderSettingsService;
   readonly modelSelectionService: ModelSelectionService;
 }

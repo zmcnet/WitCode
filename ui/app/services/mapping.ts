@@ -30,16 +30,16 @@ import {
 export const ZCODE_PREFS_STORAGE_KEY = "witcode.zcode.settings.v1";
 
 export const WITCODE_OPENAI_TEMPLATE_ID = "witcode-openai-compatible";
-export const WITCODE_ANTHROPIC_TEMPLATE_ID = "witcode-anthropic";
+const WITCODE_ANTHROPIC_TEMPLATE_ID = "witcode-anthropic";
 export const WITCODE_DEFAULT_PROVIDER_ID = "witcode-default";
 export const WITCODE_DEFAULT_MODEL_ID = "default";
 export const MASKED_API_KEY = "********";
-export const REASONING_LEVEL_DISABLED = "disabled";
+const REASONING_LEVEL_DISABLED = "disabled";
 export const DEFAULT_CONTEXT_WINDOW = 128_000;
 export const DEFAULT_MAX_OUTPUT_TOKENS = 8_192;
 export const MAX_SYSTEM_PROMPT_CHARS = 65_536;
 
-export const RUST_SETTINGS_PATCH_ALIASES: Record<string, readonly string[]> = {
+const RUST_SETTINGS_PATCH_ALIASES: Record<string, readonly string[]> = {
   system_prompt: ["systemPrompt", "system_prompt"],
   streaming_enabled: ["streamingEnabled", "streaming_enabled"],
   workspace_root: ["workspaceRoot", "workspace_root"],
@@ -70,7 +70,7 @@ export interface WitCodeAppSettings extends AppSettings {
   maxStepsPerTurn?: number;
 }
 
-export function isSupportedLocale(value: unknown): value is Locale {
+function isSupportedLocale(value: unknown): value is Locale {
   return typeof value === "string" && (SUPPORTED_LOCALES as readonly string[]).includes(value);
 }
 
@@ -305,7 +305,7 @@ export function resolveRustSettingsPatch(
   return { nextRust: next, changedFields };
 }
 
-export function mapRustProviderProtocolToApiType(
+function mapRustProviderProtocolToApiType(
   protocol: RustProviderProtocol,
 ): "anthropic-messages" | "openai-chat-completions" {
   return protocol === "anthropic" ? "anthropic-messages" : "openai-chat-completions";
@@ -474,7 +474,7 @@ export function buildModelConfig(model: WitCodeProviderModel): RegistryModelConf
   };
 }
 
-export function buildProviderConfigObject(
+function buildProviderConfigObject(
   model: WitCodeProviderModel,
   options?: { includeApiKey?: boolean },
 ): ProviderConfigObject {
@@ -524,12 +524,12 @@ export function buildProviderTemplates(): ProviderSettingsTemplateView[] {
   ];
 }
 
-export function reasoningLevelsForModel(model: WitCodeProviderModel): string[] {
+function reasoningLevelsForModel(model: WitCodeProviderModel): string[] {
   const values = buildModelConfig(model).optionSpecs.reasoningLevel.values as readonly string[];
   return [...values];
 }
 
-export function resolvePreferredSelection(
+function resolvePreferredSelection(
   models: readonly WitCodeProviderModel[],
   activeProviderId?: string | null,
 ): ModelSelection | undefined {
@@ -548,7 +548,7 @@ export function resolvePreferredSelection(
   };
 }
 
-export function resolveSelectionIssue(
+function resolveSelectionIssue(
   models: readonly WitCodeProviderModel[],
   selection: ModelSelection,
 ): {
@@ -813,7 +813,7 @@ export interface TaskOverride {
   deletedAt?: number;
 }
 
-export interface TaskMetaContext {
+interface TaskMetaContext {
   activeProvider?: string | null;
   workspacePath?: string;
   projectId?: string | null;
@@ -858,7 +858,7 @@ export function buildTaskMeta(
   return meta;
 }
 
-export function parseSessionTimestamp(value: string, fallbackMs: number): number {
+function parseSessionTimestamp(value: string, fallbackMs: number): number {
   if (value) {
     const numeric = Number(value);
     if (!Number.isFinite(numeric) || !/^-?\d+(?:\.\d+)?$/.test(value.trim())) {
@@ -916,7 +916,7 @@ export function buildVirtualProject(params: {
   };
 }
 
-export interface ProjectTreeBuildInput {
+interface ProjectTreeBuildInput {
   workspacePath: string;
   sessions: readonly RustSessionSummary[];
   overrides?: ReadonlyMap<string, TaskOverride>;

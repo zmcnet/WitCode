@@ -4,6 +4,7 @@ import type {
   FileTextSlice,
   SystemInfo,
 } from "@zcode/shared";
+import { isRecord, readNonEmptyString, readString } from "../shared/guards.js";
 
 /**
  * WitCode Rust 后端（src-tauri）序列化类型的镜像与防御性归一化。
@@ -14,7 +15,7 @@ import type {
 
 export type RustProviderProtocol = "openai_compatible" | "anthropic";
 
-export interface RustPricingConfig {
+interface RustPricingConfig {
   input_per_mtok: number;
   cached_input_per_mtok: number;
   cache_write_per_mtok: number;
@@ -41,7 +42,7 @@ export interface RustProviderConfig {
   [key: string]: unknown;
 }
 
-export interface RustMemoryPolicy {
+interface RustMemoryPolicy {
   auto_extract?: string;
   require_review?: boolean;
   inject_top_k?: number;
@@ -90,27 +91,6 @@ export interface RustSessionSummary {
 export interface WorkspaceEnsureResult {
   path: string;
   created: boolean;
-}
-
-export interface ProviderTestResult {
-  ok: boolean;
-  latencyMs?: number;
-  model?: string;
-  error?: string;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-
-function readNonEmptyString(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 const DEFAULT_MEMORY_POLICY: RustMemoryPolicy = {
@@ -461,26 +441,4 @@ export function normalizeSystemInfo(raw: unknown): SystemInfo {
     throw new Error("WitCode 后端 zcode_system_info 响应缺少 homedir/platform");
   }
   return { homedir, platform };
-}
-
-export function normalizeProviderTestResult(raw: unknown): ProviderTestResult {
-  if (typeof raw === "boolean") {
-    return raw ? { ok: true } : { ok: false, error: "供应商连通性测试失败" };
-  }
-  if (!isRecord(raw)) {
-    return { ok: false, error: "WitCode 后端 provider_test 返回了无效结果" };
-  }
-  const ok = raw.ok === true || raw.success === true;
-  const latencyRaw = raw.latency_ms ?? raw.latencyMs;
-  const model = readNonEmptyString(raw.model);
-  const error = readNonEmptyString(raw.error ?? raw.message) ??
-    (ok ? undefined : "供应商连通性测试失败");
-  return {
-    ok,
-    ...(typeof latencyRaw === "number" && Number.isFinite(latencyRaw)
-      ? { latencyMs: Math.trunc(latencyRaw) }
-      : {}),
-    ...(model ? { model } : {}),
-    ...(error ? { error } : {}),
-  };
 }

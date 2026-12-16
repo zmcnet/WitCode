@@ -8,7 +8,7 @@
  */
 import { isRecord, readFiniteNumber, readNonEmptyString, readNonNegativeInt, readString } from "./util.js";
 
-export interface StreamToolCallDraft {
+interface StreamToolCallDraft {
   index: number;
   name: string | null;
   args: string;
@@ -25,7 +25,7 @@ export interface StreamingTail {
   completed: boolean;
 }
 
-export interface StreamDelta {
+interface StreamDelta {
   sessionId: string;
   turnId: string;
   step: number;
@@ -35,7 +35,7 @@ export interface StreamDelta {
   toolArgsDelta?: string;
 }
 
-export interface StreamEnd {
+interface StreamEnd {
   sessionId: string;
   turnId: string;
   reason: string;
@@ -151,10 +151,4 @@ export function applyStreamEnd(
     return { ...current, completed: true };
   }
   return null;
-}
-
-export function hasVisibleTailContent(tail: StreamingTail | null): boolean {
-  if (!tail) return false;
-  if (tail.text.length > 0) return true;
-  return tail.toolCalls.some((call) => call.args.length > 0 || (call.name ?? "").length > 0);
 }

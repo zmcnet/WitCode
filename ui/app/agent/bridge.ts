@@ -1,5 +1,6 @@
 import { Channel, invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen as tauriListen, type UnlistenFn } from "@tauri-apps/api/event";
+import { isTauriRuntime } from "../shared/tauri.js";
 
 /** Minimal invoke signature compatible with `@tauri-apps/api/core`. */
 export type AgentInvokeFn = <T = unknown>(
@@ -28,24 +29,10 @@ export interface AgentBridge {
   createChannel<T>(): AgentChannel<T>;
 }
 
-export interface CreateTauriAgentBridgeOptions {
+interface CreateTauriAgentBridgeOptions {
   invoke?: AgentInvokeFn;
   listen?: AgentListenFn;
   createChannel?: <T>() => AgentChannel<T>;
-}
-
-interface TauriRuntimeTarget {
-  __TAURI_INTERNALS__?: unknown;
-  __TAURI__?: unknown;
-}
-
-export function isTauriRuntime(target: unknown = globalThis): boolean {
-  if (!target || typeof target !== "object") return false;
-  const candidate = target as TauriRuntimeTarget;
-  return (
-    candidate.__TAURI_INTERNALS__ !== undefined ||
-    candidate.__TAURI__ !== undefined
-  );
 }
 
 function readErrorText(error: unknown): string {

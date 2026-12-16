@@ -19,7 +19,7 @@ import {
 
 const USER_INSTRUCTIONS_PATH = "witcode://settings/system_prompt";
 
-export interface SettingsStoreDeps {
+interface SettingsStoreDeps {
   invoke: InvokeFn;
   storage: StorageLike | null;
   now: () => number;

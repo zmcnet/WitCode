@@ -33,7 +33,7 @@ interface TauriWindowLike {
   onResized?: (handler: () => void) => Promise<() => void> | (() => void);
 }
 
-export interface CreateWitCodePlatformOptions {
+interface CreateWitCodePlatformOptions {
   storage?: StorageLike | null;
   browserWindow?: BrowserWindowLike | null;
   tauriWindow?: TauriWindowLike | null;
